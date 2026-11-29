@@ -8,16 +8,18 @@
 # Options:
 #   --check          report missing programs, links and files, then exit
 #   --uninstall      remove the links, restore the old configs, remove the lock screen and polkit files
-#                    (and the killswitch); caches, your settings and packages only on request
+#                    (and the killswitch, the login screen); caches, your settings and packages only on request
 #   --no-packages    skip all package installation (only link configs and set up files)
 #   --dry-run        print what would be done without doing it
 #   -y, --yes        accept the default answer for every question
+#   --greeter        set up the login screen without asking (see below)
 #   -v, --verbose    show the full output of pacman, the AUR helper and git instead of a spinner
 #   -h, --help       show this help
 #
 # Everything the shell uses is installed without asking (parts you do not use can be switched off in
-# the shell: settings window, page "Bar & Features"). Only asked: Zen Browser and the VPN killswitch, and
-# on a machine that already had the shell (or own polkit rules) the polkit rules for password dialogs.
+# the shell: settings window, page "Bar & Features"). Only asked: Zen Browser, the VPN killswitch and the
+# login screen (greetd with the shell's own screen instead of the login on the console), and on a machine
+# that already had the shell (or own polkit rules) the polkit rules for password dialogs.
 # Packages are installed together with a full system update (pacman -Syu), as Arch expects.
 # Safe to run again: packages use --needed, links that already point here are kept,
 # and anything that has to be replaced in ~/.config is moved to a backup folder first.
@@ -32,7 +34,9 @@ BACKUP="$HOME/.config-backup-shiori-$(date +%Y-%m-%d-%H%M%S)"
 MIN_HYPRLAND="0.57.1"
 MIN_QUICKSHELL="0.3.2"
 
-CHECK=0 NO_PACKAGES=0 DRY_RUN=0 YES=0 UNINSTALL=0 VERBOSE=0
+CHECK=0 NO_PACKAGES=0 DRY_RUN=0 YES=0 UNINSTALL=0 VERBOSE=0 GREETER=0
+# Where quickshell/greeter/setup.sh puts the login screen (its copy of the shell, owned by root)
+GREETER_SHARE=/usr/local/share/shiori-greeter
 
 # ─────────────────────────────── output ───────────────────────────────
 
@@ -246,7 +250,7 @@ ask() {
     [[ "$reply" =~ ^[Yy] ]]
 }
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; }
 
 banner() {
     local rev
@@ -850,6 +854,42 @@ setup_services() {
     fi
 }
 
+# Is the login screen's copy of the shell the same as this repo? (setup.sh leaves out the add-ons, the
+# tools and editor files)
+greeter_current() {
+    diff -rq -x addons -x tools -x CLAUDE.md -x .qmlls.ini -x __pycache__ \
+        "$REPO/quickshell" "$GREETER_SHARE/quickshell" >/dev/null 2>&1
+}
+
+# Login screen (optional): greetd asks for the password and starts the session, quickshell/greeter draws
+# the screen in the look of the lock screen. Without it the login stays on the console (setup_autostart,
+# whose lines stay in the profile either way: they are the way back).
+setup_greeter() {
+    step "Login screen"
+    local setup="$REPO/quickshell/greeter/setup.sh" current
+    if [ -d "$GREETER_SHARE" ]; then
+        # It runs from its own copy of the shell: bring that up to date with this repo
+        if greeter_current; then
+            ok "login screen  ${dim}up to date${reset}"
+        else
+            task "Updating the login screen" "login screen  ${dim}copy of the shell updated${reset}" \
+                "$setup" --update || warn "the login screen could not be updated (run quickshell/greeter/setup.sh --update)"
+        fi
+        return 0
+    fi
+    current="$(systemctl show -p Id --value display-manager.service 2>/dev/null || true)"
+    if systemctl is-enabled --quiet display-manager.service 2>/dev/null && [ "$current" != greetd.service ]; then
+        ok "another login screen is in charge (${current%.service}): left alone"
+        return 0
+    fi
+    if [ "$GREETER" = 0 ]; then
+        wrap "Login screen: instead of logging in on the console, a screen in the look of the lock screen (your wallpaper, the clock, your picture). It installs greetd, which checks the password and starts Hyprland, and keeps a copy of the shell in $GREETER_SHARE. New, tested on Arch only. Back to the console at any time: quickshell/greeter/setup.sh --remove"
+        ask "Set up the login screen?" n || { note "skipped: you log in on the console"; return 0; }
+    fi
+    task "Setting up the login screen" "login screen  ${dim}appears from the next boot${reset}" "$setup" ||
+        warn "the login screen could not be set up (run quickshell/greeter/setup.sh to see why)"
+}
+
 # Headless Zen never ends by itself: after 20 s the profile exists, the timeout (exit 124) is the plan
 zen_first_start() {
     local rc=0
@@ -915,8 +955,14 @@ finish() {
     if [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
         line "${yellow}${G_ARROW}${reset} The kernel was updated: ${bold}reboot${reset} before starting Hyprland."
     fi
-    line "${magenta}${G_ARROW}${reset} Start Hyprland: log in again on tty1, choose it at your login screen,"
-    line "  or run ${bold}cd && start-hyprland${reset}"
+    if [ -d "$GREETER_SHARE" ] && systemctl is-enabled --quiet greetd.service 2>/dev/null &&
+        ! systemctl is-active --quiet greetd.service 2>/dev/null; then
+        line "${magenta}${G_ARROW}${reset} ${bold}Reboot${reset}: the login screen appears and starts Hyprland."
+        line "  Without a reboot: log in again on tty1 or run ${bold}cd && start-hyprland${reset}"
+    else
+        line "${magenta}${G_ARROW}${reset} Start Hyprland: log in again on tty1, choose it at your login screen,"
+        line "  or run ${bold}cd && start-hyprland${reset}"
+    fi
     line "${magenta}${G_ARROW}${reset} Put wallpapers into the Wallpaper folder and pick one with ${bold}Super+W${reset}"
     line "${magenta}${G_ARROW}${reset} Fixed monitor layout: copy hypr/modules/monitors.example.lua to monitors.lua"
     line "${magenta}${G_ARROW}${reset} See what is still missing at any time: ${bold}./install.sh --check${reset}"
@@ -1014,6 +1060,14 @@ uninstall() {
                 run sudo rm "$POLKIT_PAM"
                 ok "polkit rules removed"
             fi
+        fi
+    fi
+    # The login screen runs from a copy of the shell and would stay behind without the repo
+    if [ -d "$GREETER_SHARE" ]; then
+        any=1
+        if ask "Remove the login screen (back to the login on the console; greetd stays installed)?" y; then
+            if quiet "$REPO/quickshell/greeter/setup.sh" --remove; then ok "login screen removed"
+            else warn "the login screen could not be removed (run quickshell/greeter/setup.sh --remove)"; fi
         fi
     fi
     if [ -f /etc/vpn-killswitch.nft ] || [ -f /etc/systemd/system/vpn-killswitch.service ]; then
@@ -1120,6 +1174,16 @@ check_only() {
         if [ -d "$REPO/tmux/plugins/tpm" ]; then ok "tmux plugins"
         else warn "tmux plugins missing (run ./install.sh)"; fi
     fi
+    # Optional: only checked where it is set up
+    if [ -d "$GREETER_SHARE" ]; then
+        if ! systemctl is-enabled --quiet greetd.service 2>/dev/null; then
+            warn "login screen: greetd is not enabled (run quickshell/greeter/setup.sh)"
+        elif ! greeter_current; then
+            warn "login screen: its copy of the shell is older than this repo (run quickshell/greeter/setup.sh --update)"
+        else
+            ok "login screen"
+        fi
+    fi
 
     echo
     if [ "$missing_req" -gt 0 ]; then
@@ -1138,6 +1202,7 @@ while [ $# -gt 0 ]; do
         --no-packages) NO_PACKAGES=1 ;;
         --dry-run) DRY_RUN=1 ;;
         -y|--yes) YES=1 ;;
+        --greeter) GREETER=1 ;;
         -v|--verbose) VERBOSE=1 ;;
         -h|--help) usage; exit 0 ;;
         *) usage; fail "unknown option: $1" ;;
@@ -1176,7 +1241,7 @@ fi
 STEPS=()
 if [ "$NO_PACKAGES" = 0 ]; then STEPS+=(check_system install_packages check_versions); fi
 STEPS+=(link_configs link_generated setup_folders setup_lock setup_polkit setup_prompt setup_autostart setup_tmux)
-if [ "$NO_PACKAGES" = 0 ]; then STEPS+=(setup_services setup_zen); fi
+if [ "$NO_PACKAGES" = 0 ]; then STEPS+=(setup_services setup_greeter setup_zen); fi
 STEP_TOTAL=${#STEPS[@]}
 for s in "${STEPS[@]}"; do "$s"; done
 

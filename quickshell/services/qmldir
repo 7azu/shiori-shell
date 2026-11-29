@@ -36,6 +36,7 @@ singleton ScreenshotEditorState 1.0 ScreenshotEditorState.qml
 singleton VideoEditorState 1.0 VideoEditorState.qml
 singleton CompressQueue 1.0 CompressQueue.qml
 singleton WallpaperTransition 1.0 WallpaperTransition.qml
+singleton GreeterState 1.0 GreeterState.qml
 singleton LockInfoState 1.0 LockInfoState.qml
 singleton LockState 1.0 LockState.qml
 singleton LockTransitionState 1.0 LockTransitionState.qml

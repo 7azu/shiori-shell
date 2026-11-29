@@ -35,6 +35,15 @@ Item {
     // already slid in as a surface (same components). So the start image IS already the finished
     // lock screen -> no own intro, only swap the start image briefly against our own image.
     property bool preEntered: false
+    // Login screen (greeter.qml): the pill in the corner names the session instead of "LOCKED",
+    // the key hints say "log in"
+    property alias badge: foreground.badge
+    property alias badgeGlyph: foreground.badgeGlyph
+    property alias badgeClickable: foreground.badgeClickable
+    property alias hint: foreground.hint
+    // Unlocking thaws the wallpaper back to the sharp desktop. The login screen has no desktop to return
+    // to and fades to black instead (greeter.qml): thawing first would flash a bright wallpaper up.
+    property bool thawOnUnlock: true
     // What only the lock screen shows beside the clock: weather at the left edge (LockWeather),
     // notifications and battery in the upper right corner (LockStatus). Off on the login screen: nobody
     // is logged in there, so there is no weather setting and no notification to show.
@@ -77,6 +86,8 @@ Item {
         else
             introAnim.start();
     }
+
+    signal badgeClicked()
 
     Component.onCompleted: console.log("time", Date.now(), "surface built", width, "x", height)
 
@@ -177,7 +188,7 @@ Item {
             NumberAnimation {
                 target: root
                 property: "frost"
-                to: 0
+                to: root.thawOnUnlock ? 0 : root.frost
                 duration: LockState.thawMs
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Appearance.anim.curves.standard
@@ -201,6 +212,8 @@ Item {
                 LockState.clear();
             else if (event.key === Qt.Key_Backspace)
                 LockState.backspace();
+            else if (LockState.canSwitchUser && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
+                LockState.switchUser(event.key === Qt.Key_Tab ? 1 : -1);
             else if (event.text !== "" && event.text.charCodeAt(0) >= 32 && !ctrl)
                 LockState.type(event.text);
             else
@@ -351,11 +364,15 @@ Item {
 
     // Clock, date, corners, cards (shared with the power menu, see LockForeground)
     LockForeground {
+        id: foreground
+
         anchors.fill: parent
         enter: root.enter
         fade: root.fade
         wake: root.wake
         primary: root.primary
+        userName: LockState.userName
+        onBadgeClicked: root.badgeClicked()
     }
 
     Loader {

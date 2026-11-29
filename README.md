@@ -81,6 +81,7 @@ Change the wallpaper, and the bar, terminals, editor, GTK and Qt apps and a few 
 **Windows and tools**
 - Lock screen (with the weather and which apps sent a notification while it was locked), power menu,
   workspace overview (right-click the workspaces)
+- An optional [login screen](#login-screen) in the look of the lock screen, instead of logging in on the console
 - While you are away: the screen turns darker, then locks, the monitors go off; standby can be added (each step adjustable)
 - Screenshot editor and video editor (trim, crop, compress with HandBrake)
 - Encrypted folders (gocryptfs) that unlock with a password in the file browser and yazi
@@ -130,10 +131,11 @@ You enter your sudo password once at the start. Then the installer:
    a failed login (three lock the account for 10 minutes), so it also writes `/etc/pam.d/polkit-1`: your
    `system-auth` with only wrong passwords counted. On a fresh install this happens by itself; on a machine
    that already had the shell, or that has its own polkit rules, it asks first.
-4. **Asks for two extras**: [Zen Browser](#zen-browser) in the wallpaper colors and the
-   [VPN killswitch](#vpn-killswitch) (off by default).
+4. **Asks for three extras**: [Zen Browser](#zen-browser) in the wallpaper colors, the
+   [VPN killswitch](#vpn-killswitch) and the [login screen](#login-screen) (both off by default).
 
-Then log out and log in again: Hyprland starts (with a login screen, choose Hyprland there). The first start uses the default wallpaper
+Then log out and log in again: Hyprland starts (with a login screen, choose Hyprland there; if you chose
+the shell's own login screen, reboot). The first start uses the default wallpaper
 (`~/Pictures/Wallpaper/shiori-default.jpg`, credits in `THIRD_PARTY.md`) and takes the colors from it.
 Put your own wallpapers into `~/Pictures/Wallpaper` and pick one with `Super + W`, or search wallhaven.cc
 right in the picker.
@@ -383,6 +385,37 @@ by default, because they need the paid Wallpaper Engine on Steam:
 paru -S linux-wallpaperengine-git
 ```
 
+### Login screen
+
+Without it you log in on the console (tty1) and Hyprland starts by itself. The login screen replaces that
+with the lock screen's look: your wallpaper and colors, the clock, your picture. It is new and has only
+been tested on Arch Linux so far.
+
+The installer asks for it (the default is no; `./install.sh --greeter` sets it up without asking). To add
+it later:
+
+```sh
+~/.config/quickshell/greeter/setup.sh
+```
+
+This installs [greetd](https://sr.ht/~kennylevinsen/greetd/), which checks the password and starts the
+session; the shell only draws the screen in front of it. It appears from the next boot.
+
+- **Accounts and sessions**: with several accounts, the arrows beside the name or `Tab` switch between them.
+  With several sessions installed, a click on the pill in the upper left corner switches.
+- **What it shows of you**: the login screen runs as its own user and cannot read your home folder. A copy
+  of your wallpaper, its colors, your picture, the keyboard layout and the monitor arrangement is kept in
+  `/var/lib/shiori-greeter/<you>/` and refreshed on every wallpaper change. Everybody on the computer can
+  read that copy, like the login screen itself shows it.
+- **After changes to the shell** (an update, your own edits): the login screen runs from its own copy in
+  `/usr/local/share/shiori-greeter`, owned by root. `greeter/setup.sh --update` copies it again, and so
+  does running `./install.sh` again; `./install.sh --check` tells you when the copy is older than the repo.
+- **If it cannot start** twice in a row, greetd's plain text login appears instead. `Ctrl + Alt + F2` always
+  gives you a console.
+- **Remove it**: `greeter/setup.sh --remove` brings back the login on the console (greetd stays installed).
+
+Another login screen (SDDM, GDM ...) has to be switched off first; the script tells you how.
+
 ## Uninstall
 
 Log out of Hyprland and run from a TTY:
@@ -396,7 +429,8 @@ It undoes what the installer set up:
 - removes the links in `~/.config` and moves your old configs back from `~/.config-backup-shiori-<date>`
 - takes its lines out of your shell startup files (prompt, fastfetch, Hyprland autostart)
 - removes `/etc/pam.d/quickshell-lock`, its `/etc/pam.d/polkit-1` (your own one comes back if there was
-  one) and, if installed, the VPN killswitch and zen-live
+  one) and, if installed, the VPN killswitch, zen-live and the login screen (you log in on the console
+  again)
 
 The shell's caches and your settings in `~/.config/shiori-shell` are only deleted if you say so. Packages
 stay installed (it shows how to remove them). Delete the repo afterwards.

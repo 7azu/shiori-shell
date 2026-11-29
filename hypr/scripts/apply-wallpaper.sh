@@ -71,6 +71,10 @@ pgrep -x qs >/dev/null || "$HOME/.config/wal/gen-obsidian-wal.sh" >/dev/null 2>&
 # Fallback for Neovim, in case the live update fails.
 killall -SIGUSR1 nvim 2>/dev/null
 
+# Login screen (optional, quickshell/greeter): it shows a copy of the wallpaper and its colors.
+# Does nothing when the login screen is not set up.
+"$HOME/.config/quickshell/greeter/sync.sh" >/dev/null 2>&1 &
+
 nohup "$HOME/.config/hypr/scripts/wallpaper-apps.sh" "$theme_path" >/dev/null 2>&1 &
 disown
 exit 0

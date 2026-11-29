@@ -31,6 +31,19 @@ Singleton {
     readonly property int thawTotal: thawDelay + thawMs + 50
     // Becomes true as soon as unlocking is done -> lock.qml releases the session
     signal unlocked()
+    // ---------- Login screen (greeter.qml) ----------
+    // The login screen shows the same surface, but logs in through greetd instead of unlocking.
+    // services/GreeterState sets these; the lock screen leaves them at their defaults.
+    // backend: object with start(), takes the place of PAM in submit(). It reads `buffer` and
+    // answers with succeed() or fail(msg).
+    property var backend: null
+    readonly property bool greeter: backend !== null
+    // Whose name and picture the orb shows (the login screen runs as its own user)
+    property string userName: Quickshell.env("USER") || "user"
+    property string facePath: Quickshell.env("HOME") + "/.face"
+    // More than one account: the name becomes a switch (Tab or a click)
+    property bool canSwitchUser: false
+    signal switchUser(int step)
 
     // Key pressed: wake up and restart the idle timer
     function poke() {
@@ -49,8 +62,9 @@ Singleton {
             return ;
 
         // In the idle state the first key only wakes up (opens the input), it does not count toward the
-        // password -> only the next input lands in the field
-        if (phase === "ambient") {
+        // password -> only the next input lands in the field. Not on the login screen: whoever walks up
+        // to it types the password right away, and a swallowed first character means "Wrong password"
+        if (phase === "ambient" && !greeter) {
             poke();
             return ;
         }
@@ -93,9 +107,21 @@ Singleton {
         phase = "checking";
         message = "";
         messageIsError = false;
+        if (backend) {
+            backend.start();
+            return ;
+        }
         if (!pam.start()) {
             fail("Could not start authentication");
         }
+    }
+
+    function succeed() {
+        buffer = "";
+        failures = 0;
+        message = "";
+        phase = "unlocking";
+        unlocked();
     }
 
     function fail(msg) {
@@ -127,11 +153,7 @@ Singleton {
         }
         onCompleted: (result) => {
             if (result === PamResult.Success) {
-                root.buffer = "";
-                root.failures = 0;
-                root.message = "";
-                root.phase = "unlocking";
-                root.unlocked();
+                root.succeed();
                 return ;
             }
             // Our own PAM error message (faillock) takes precedence over the general text

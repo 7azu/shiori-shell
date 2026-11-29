@@ -16,6 +16,13 @@ Item {
     property real wake: 0
     // The main monitor (bar monitor, MachineConfig) shows everything; the others only the clock
     property bool primary: true
+    // Texts that differ on the login screen (greeter.qml): whom the greeting names, the pill in the
+    // corner (there: the session, clickable when there are several) and the key hints
+    property string userName: Quickshell.env("USER") || ""
+    property string badge: "LOCKED"
+    property string badgeGlyph: ""
+    property bool badgeClickable: false
+    property string hint: "ENTER  unlock     ESC  clear"
     property date now: new Date()
     readonly property real s: Math.min(width / 2560, height / 1440) * 0.5 + 0.5
 
@@ -52,6 +59,7 @@ Item {
     // this way show the second line and the blinking colon the same at the same moment -> no jump
     // at the handover
     signal secondTick()
+    signal badgeClicked()
 
     Timer {
         id: tick
@@ -156,7 +164,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             // Greeting only on the main monitor, the others only show time and date
             visible: fg.primary
-            text: fg.greeting(fg.now.getHours()) + ", " + (Quickshell.env("USER") || "")
+            text: fg.greeting(fg.now.getHours()) + (fg.userName !== "" ? ", " + fg.userName : "")
             font.family: Theme.fontUi
             font.pixelSize: 20 * fg.s
             font.weight: Font.Medium
@@ -316,9 +324,19 @@ Item {
             width: lockLabel.implicitWidth + 34
             height: Theme.px(28)
             radius: height / 2
-            color: WalColors.withAlpha(WalColors.color0, 0.45)
+            color: badgeMouse.containsMouse ? Theme.cardHover : WalColors.withAlpha(WalColors.color0, 0.45)
             border.width: 1
             border.color: Theme.stroke
+
+            MouseArea {
+                id: badgeMouse
+
+                anchors.fill: parent
+                enabled: fg.badgeClickable
+                hoverEnabled: enabled
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: fg.badgeClicked()
+            }
 
             Row {
                 anchors.centerIn: parent
@@ -326,7 +344,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: ""
+                    text: fg.badgeGlyph
                     font.family: Theme.font
                     font.pixelSize: Theme.px(11)
                     color: WalColors.color4
@@ -336,7 +354,7 @@ Item {
                     id: lockLabel
 
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "LOCKED"
+                    text: fg.badge
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.sizeMicro
                     font.weight: Font.Bold
@@ -378,7 +396,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: 46 * fg.s
         visible: fg.primary
-        text: "ENTER  unlock     ESC  clear"
+        text: fg.hint
         font.family: Theme.fontUi
         font.pixelSize: Theme.sizeMicro
         font.weight: Font.Bold

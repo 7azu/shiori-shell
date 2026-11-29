@@ -19,7 +19,7 @@ Item {
     property real failGlow: 0
     property real shakeX: 0
     readonly property color ringTone: Qt.tint(WalColors.color4, Theme.tint(Theme.bad, failGlow))
-    readonly property string userName: Quickshell.env("USER") || "user"
+    readonly property string userName: LockState.userName
 
     implicitWidth: pillW
     implicitHeight: column.implicitHeight
@@ -155,7 +155,7 @@ Item {
                     id: faceImg
 
                     anchors.fill: parent
-                    source: "file://" + Quickshell.env("HOME") + "/.face"
+                    source: LockState.facePath !== "" ? "file://" + LockState.facePath : ""
                     fillMode: Image.PreserveAspectCrop
                     sourceSize.width: root.orbSize * 2
                     sourceSize.height: root.orbSize * 2
@@ -260,18 +260,55 @@ Item {
 
         }
 
-        Text {
+        // Name; with several accounts (login screen) the arrows or Tab switch between them
+        Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.userName
-            font.family: Theme.fontDisplay
-            font.pixelSize: Theme.px(26)
-            font.weight: 400
-            font.variableAxes: ({
-                "opsz": 72,
-                "SOFT": 50,
-                "WONK": 0
-            })
-            color: WalColors.color7
+            spacing: Theme.px(14)
+
+            Repeater {
+                model: [-1, 0, 1]
+
+                delegate: Text {
+                    id: namePart
+
+                    required property int modelData
+                    readonly property bool arrow: modelData !== 0
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !arrow || LockState.canSwitchUser
+                    text: arrow ? (modelData < 0 ? "‹" : "›") : root.userName
+                    font.family: Theme.fontDisplay
+                    font.pixelSize: Theme.px(26)
+                    font.weight: 400
+                    font.variableAxes: ({
+                        "opsz": 72,
+                        "SOFT": 50,
+                        "WONK": 0
+                    })
+                    color: !arrow ? WalColors.color7 : (arrowMouse.containsMouse ? Theme.text : Theme.textFaint)
+
+                    MouseArea {
+                        id: arrowMouse
+
+                        anchors.fill: parent
+                        anchors.margins: -Theme.px(8)
+                        enabled: LockState.canSwitchUser
+                        hoverEnabled: enabled
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: LockState.switchUser(namePart.modelData < 0 ? -1 : 1)
+                    }
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: 160
+                        }
+
+                    }
+
+                }
+
+            }
+
         }
 
         // ---------- Password pill ----------
@@ -432,6 +469,9 @@ Item {
 
                 if (LockState.checking)
                     return "Authenticating…";
+
+                if (LockState.greeter)
+                    return LockState.buffer.length > 0 ? "Press Enter to log in" : "Type your password  ·  Esc to dim";
 
                 return LockState.buffer.length > 0 ? "Press Enter to unlock" : "Type to unlock  ·  Esc to dim";
             }

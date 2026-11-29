@@ -62,6 +62,9 @@ case "${wallpaper_path,,}" in
         ;;
     *) [ -f "$wallpaper_path" ] && awww img "$wallpaper_path" --filter Bilinear & ;; # none yet on a fresh install
 esac
+# Login screen (optional, quickshell/greeter): refresh its copy of wallpaper, colors, keyboard layout and
+# monitor layout. Does nothing when the login screen is not set up.
+"$HOME/.config/quickshell/greeter/sync.sh" >/dev/null 2>&1 &
 
 # ---------- Environment for systemd/D-Bus ----------
 # hl.env only applies to Hyprland's own children; apps started via D-Bus/systemd (portals,
