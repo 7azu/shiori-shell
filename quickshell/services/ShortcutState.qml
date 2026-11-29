@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import "../common/Fuzzy.js" as Fuzzy
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -165,7 +166,8 @@ Singleton {
         const terms = query.trim().toLowerCase().replace(/\s*\+\s*/g, "+").split(/\s+/).filter(Boolean);
         return entries.filter(entry => terms.every(term => {
             if (!term.includes("+"))
-                return entry.search.includes(term) || entry.keyTokens.includes(root.normalizeKey(term));
+                // Fuzzy (common/Fuzzy.js): finds everything includes() found, plus initials and letters with gaps
+                return Fuzzy.scoreWords(term, entry.search) > 0 || entry.keyTokens.includes(root.normalizeKey(term));
 
             const keys = term.split("+").filter(Boolean).map(root.normalizeKey);
             return keys.length > 0 && keys.every(key => entry.keyTokens.includes(key));

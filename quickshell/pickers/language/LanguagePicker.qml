@@ -1,3 +1,4 @@
+import "../../common/Fuzzy.js" as Fuzzy
 import "../../common"
 import "../../services"
 import "../../windows"
@@ -103,10 +104,12 @@ Item {
         if (terms.length === 0)
             return lib;
 
+        // Fuzzy (common/Fuzzy.js): every word has to fit the path or the file name; the order stays (newest first)
         return lib.filter((f) => {
             const name = f.toLowerCase();
+            const base = name.split("/").pop();
             return terms.every((t) => {
-                return name.includes(t);
+                return Fuzzy.scoreWords(t, name) > 0 || Fuzzy.scoreWords(t, base) > 0;
             });
         });
     }

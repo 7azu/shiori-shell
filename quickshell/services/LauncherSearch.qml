@@ -1,4 +1,5 @@
 pragma Singleton
+import "../common/Fuzzy.js" as Fuzzy
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -169,62 +170,15 @@ Singleton {
     }]
 
     // ==== Matching ====
-    // How well the lowercase text fits the lowercase query, 0 (not at all) to 100 (the same)
+    // The matching itself lives in common/Fuzzy.js (shared with the pickers); these stay as the names
+    // the rest of this file and other callers use.
     function score(query, text) {
-        if (query === "")
-            return 1;
-
-        if (text === "")
-            return 0;
-
-        if (text === query)
-            return 100;
-
-        if (text.startsWith(query))
-            return 90;
-
-        const at = text.indexOf(query);
-        if (at > 0)
-            return /[\s\-_.:\/(]/.test(text.charAt(at - 1)) ? 80 : 60;
-
-        // First letters of the words: "vsc" finds "Visual Studio Code"
-        const words = text.split(/[\s\-_.]+/);
-        let initials = "";
-        for (const w of words) initials += w.charAt(0)
-        if (query.length >= 2 && initials.startsWith(query))
-            return 70;
-
-        // The letters in this order with gaps: "fx" finds "Firefox". The first one has to start the text.
-        if (query.length < 2 || text.charAt(0) !== query.charAt(0))
-            return 0;
-
-        let pos = 0;
-        let gaps = 0;
-        for (let i = 0; i < query.length; i++) {
-            const next = text.indexOf(query.charAt(i), pos);
-            if (next === -1)
-                return 0;
-
-            gaps += next - pos;
-            pos = next + 1;
-        }
-        return Math.max(12, 45 - 3 * gaps);
+        return Fuzzy.score(query, text);
     }
 
     // Several words have to fit all (each one anywhere in hay): for emoji and file names
     function scoreWords(query, hay) {
-        let total = 0;
-        for (const word of query.split(/\s+/)) {
-            if (word === "")
-                continue;
-
-            const s = score(word, hay) || (hay.includes(" " + word) ? 75 : (hay.includes(word) ? 55 : 0));
-            if (s === 0)
-                return 0;
-
-            total += s;
-        }
-        return total;
+        return Fuzzy.scoreWords(query, hay);
     }
 
     // ==== Usage ====

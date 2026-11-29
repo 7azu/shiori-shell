@@ -1,3 +1,4 @@
+import "../common/Fuzzy.js" as Fuzzy
 import "../common"
 import "../services"
 import "./parts"
@@ -19,9 +20,9 @@ Item {
     readonly property real panelHeight: Math.min(1000, height - 100, Math.max(560, panelWidth * 0.72))
     property real shown: 0
     readonly property var filtered: {
-        const q = PickerManager.searchText.toLowerCase();
-        return VpnPickerState.connections.filter((c) => {
-            return c.label.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || c.code.includes(q);
+        // Fuzzy filter (common/Fuzzy.js), the order stays (the globe places the servers itself)
+        return Fuzzy.filter(VpnPickerState.connections, PickerManager.searchText, (c) => {
+            return [c.label.toLowerCase(), c.name.toLowerCase(), c.code];
         });
     }
     readonly property var activeEntry: VpnPickerState.connections.find((c) => {
