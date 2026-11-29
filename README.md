@@ -65,7 +65,8 @@ Change the wallpaper, and the bar, terminals, editor, GTK and Qt apps and a few 
 **Pickers** (full-screen, keyboard first)
 - App launcher and task manager. The launcher's search also finds shell actions (night light, lock, Wi-Fi …)
   and does more by its first character: `=` calculates, `:` finds emoji, `?` searches the web, `>` runs a
-  command, `/` finds files. What you start often comes first.
+  command, `/` finds files. What you start often comes first. The search is forgiving, here and in the other
+  pickers: initials (`vsc` for Visual Studio Code) and letters with gaps find it too.
 - Wallpapers, including animated ones (GIF, video) and an online search on wallhaven.cc
 - Music library for MPD, sorted by most played, name or recently added (`Alt + S` switches)
 - Clipboard history (with pinned entries that survive clearing), trash, Wi-Fi, Bluetooth
