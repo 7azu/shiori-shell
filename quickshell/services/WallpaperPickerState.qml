@@ -397,6 +397,53 @@ QtObject {
         }
     }
 
+    // ==== Still image under the animation on the bar monitor ====
+    // awww restores its last image per monitor when a session starts. Under a video or scene on the bar
+    // monitor that was the last plain picture from long ago: at every login it showed there until the
+    // animation ran (seen in a recording of a login, a second of the wrong wallpaper). So once an
+    // animated wallpaper has settled, its still image is put under it there as well: invisible now (the
+    // animation's layer lies above awww's), the right picture at the next start. Right when the transition
+    // ends, not seconds later: a restart shortly after choosing came before it. (What still slips through
+    // is corrected at the next start, scripts/wallpaper_restore_stills.sh.)
+    property Timer underStill: Timer {
+        interval: 300
+        running: true
+        onTriggered: {
+            const screen = root.animScreen;
+            if (!screen || !root.currentPath || !(root.activeScene || root.activeAnimation))
+                return;
+            // not while something is changing: the transitions set their own images, and before the new
+            // animation draws, awww's image is what the bar monitor shows. underWatch calls again after.
+            if (WallpaperTransition.active || root.moveState !== "")
+                return;
+            if (root.staticProc.running || root.underProc.running) {
+                restart();
+                return;
+            }
+            root.underProc.command = ["bash", Qt.resolvedUrl("../scripts/wallpaper_static_outputs.sh").toString().replace("file://", ""), root.currentPath, screen.name + ":" + WallpaperTransition.sizeFor(screen)];
+            root.underProc.running = true;
+        }
+    }
+    property Process underProc: Process {}
+    property Connections underWatch: Connections {
+        target: root
+        function onCurrentPathChanged() {
+            root.underStill.restart();
+        }
+        function onAnimScreenChanged() {
+            root.underStill.restart();
+        }
+        function onMoveStateChanged() {
+            root.underStill.restart();
+        }
+    }
+    property Connections underWatchTransition: Connections {
+        target: WallpaperTransition
+        function onActiveChanged() {
+            root.underStill.restart();
+        }
+    }
+
     // Still image of `path` on all non-bar monitors; onDone(ok) afterwards (for the transition)
     function paintStatic(path, onDone) {
         const specs = staticScreensNow().map((s) => s.name + ":" + WallpaperTransition.sizeFor(s));

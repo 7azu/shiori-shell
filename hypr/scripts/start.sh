@@ -55,7 +55,11 @@ fi
 wallpaper_path=$(cat "$wall_state" 2>/dev/null)
 [ -f "$wallpaper_path" ] || wallpaper_path=$(cat ~/.cache/wal/wal 2>/dev/null)
 case "${wallpaper_path,,}" in
-    *.gif|*.mp4|*.webm|*.mkv|*.mov|*.m4v|*/project.json) ;; # Quickshell plays animated backgrounds.
+    *.gif|*.mp4|*.webm|*.mkv|*.mov|*.m4v|*/project.json)
+        # Quickshell plays animated backgrounds. Until it does, and under them, every monitor shows the
+        # still image of THIS wallpaper, not whatever awww showed there last (monitors may arrive late).
+        "$HOME/.config/quickshell/scripts/wallpaper_restore_stills.sh" >/dev/null 2>&1 &
+        ;;
     *) [ -f "$wallpaper_path" ] && awww img "$wallpaper_path" --filter Bilinear & ;; # none yet on a fresh install
 esac
 
