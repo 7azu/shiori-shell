@@ -1,6 +1,6 @@
 #version 440
 
-// Soft glow in the accent color behind the dock of the power menu (windows/PowerMenu.qml).
+// Soft glow in the accent color behind the dock of the power menu (windows/powermenu/PowerMenu.qml).
 // Replaces a RadialGradient: that ran out linearly from 16 % opacity to 0. On the almost black
 // background those are only some 40 brightness steps -> visible rings (banding), plus a kink at the edge.
 // Here: a gradient without a kink (smoothstep, flat at the middle and edge) and dithering (+-1 step of noise per

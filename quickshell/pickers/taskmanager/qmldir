@@ -1,0 +1,10 @@
+AppPicker 1.0 AppPicker.qml
+TaskHeader 1.0 TaskHeader.qml
+TaskStrip 1.0 TaskStrip.qml
+TaskTotals 1.0 TaskTotals.qml
+TaskList 1.0 TaskList.qml
+TaskEmpty 1.0 TaskEmpty.qml
+IconButton 1.0 IconButton.qml
+ProcControl 1.0 ProcControl.qml
+TaskFormat 1.0 TaskFormat.qml
+ProcScanner 1.0 ProcScanner.qml

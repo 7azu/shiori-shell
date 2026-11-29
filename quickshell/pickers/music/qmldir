@@ -1,0 +1,11 @@
+MusicPicker 1.0 MusicPicker.qml
+MusicSearchBar 1.0 MusicSearchBar.qml
+QueueButton 1.0 QueueButton.qml
+MusicSortRow 1.0 MusicSortRow.qml
+MusicGrid 1.0 MusicGrid.qml
+MusicDownloadView 1.0 MusicDownloadView.qml
+MusicQueuePanel 1.0 MusicQueuePanel.qml
+VinylDisc 1.0 VinylDisc.qml
+CoverThumb 1.0 CoverThumb.qml
+MiniButton 1.0 MiniButton.qml
+DlButton 1.0 DlButton.qml

@@ -1,4 +1,4 @@
-// Content of the folder browser in the image and video editor (UI: windows/MediaBrowser.qml).
+// Content of the folder browser in the image and video editor (UI: windows/mediabrowser/MediaBrowser.qml).
 // Reads a folder with scripts/media_browse.py: subfolders (with count and up to 4 cover files)
 // and images/videos. Video previews come one by one afterwards and stay remembered across
 // folder changes (same cache as the strip in the video editor).

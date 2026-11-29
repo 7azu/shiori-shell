@@ -1,0 +1,5 @@
+Workspaces 1.0 Workspaces.qml
+WorkspacePill 1.0 WorkspacePill.qml
+WorkspaceRow 1.0 WorkspaceRow.qml
+WorkspaceTabletSeparator 1.0 WorkspaceTabletSeparator.qml
+WorkspaceTablet 1.0 WorkspaceTablet.qml

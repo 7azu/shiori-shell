@@ -1,0 +1,8 @@
+VideoEditor 1.0 VideoEditor.qml
+VideoViewport 1.0 VideoViewport.qml
+VideoControls 1.0 VideoControls.qml
+VideoTimeline 1.0 VideoTimeline.qml
+VideoSidePanel 1.0 VideoSidePanel.qml
+VideoCompressPage 1.0 VideoCompressPage.qml
+TrimGrip 1.0 TrimGrip.qml
+AdjustSlider 1.0 AdjustSlider.qml

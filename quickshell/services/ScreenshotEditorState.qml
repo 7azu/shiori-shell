@@ -1,4 +1,4 @@
-// State of the screenshot editor (SUPER + SHIFT + S, UI: windows/ScreenshotEditor.qml).
+// State of the screenshot editor (SUPER + SHIFT + S, UI: windows/screenshoteditor/ScreenshotEditor.qml).
 // Everything stays non-destructive until saving: strokes and crop are in coordinates of the
 // original image, the rotation (steps of 90) and the color values are only applied on export.
 // So crop and strokes rotate along automatically when rotating.
@@ -208,7 +208,7 @@ Singleton {
         refreshGallery();
     }
 
-    // From the folder browser (windows/MediaBrowser): open an image also in another folder. The
+    // From the folder browser (windows/mediabrowser/MediaBrowser): open an image also in another folder. The
     // edits of the previous images stay (sessions depend on the path), the strip shows the new folder
     function openInFolder(path) {
         const dir = path.substring(0, path.lastIndexOf("/")) || "/";

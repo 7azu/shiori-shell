@@ -52,7 +52,7 @@ Item {
     readonly property real chooserW: chooserView.implicitWidth
     readonly property real chooserMargin: 30
     // Image choice when adding a language (LanguageAddForm -> Browse): the panel morphs into the folder browser
-    // of the image/video editors (windows/MediaBrowser), Enter on an image takes it and morphs back
+    // of the image/video editors (windows/mediabrowser/MediaBrowser), Enter on an image takes it and morphs back
     property bool browsingImage: false
     property real browseK: browsingImage ? 1 : 0
     readonly property real browseW: Math.min(1400, width - 96)

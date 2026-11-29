@@ -6,7 +6,7 @@ import QtQuick
 // the footer below it. Keys as in the pickers: Up/Down, Ctrl+K/J and Tab/Shift+Tab switch the page,
 // Esc clears the search first and closes on the second press, Ctrl+Z takes the last change back.
 // Typing always lands in the search field.
-// Folder rows open the folder browser of the editors (windows/MediaBrowser, chooseFolder) over the page:
+// Folder rows open the folder browser of the editors (windows/mediabrowser/MediaBrowser, chooseFolder) over the page:
 // SettingsState.browseKey names the row, all keys then go to the browser until it reports a folder or Esc.
 // A shortcut row that waits for its keys (Keybinds.captureId) gets every key press the same way.
 Item {

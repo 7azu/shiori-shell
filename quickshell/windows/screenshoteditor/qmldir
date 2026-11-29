@@ -1,0 +1,8 @@
+ScreenshotEditor 1.0 ScreenshotEditor.qml
+ImageViewport 1.0 ImageViewport.qml
+ImageBrowser 1.0 ImageBrowser.qml
+ImageFolderNav 1.0 ImageFolderNav.qml
+ImageSidePanel 1.0 ImageSidePanel.qml
+ImageViewOverlay 1.0 ImageViewOverlay.qml
+Shade 1.0 Shade.qml
+AdjustSlider 1.0 AdjustSlider.qml

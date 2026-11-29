@@ -1,0 +1,7 @@
+AudioContent 1.0 AudioContent.qml
+AudioControls 1.0 AudioControls.qml
+AudioCover 1.0 AudioCover.qml
+AudioHeader 1.0 AudioHeader.qml
+AudioTrackInfo 1.0 AudioTrackInfo.qml
+CtrlButton 1.0 CtrlButton.qml
+SwitchArrow 1.0 SwitchArrow.qml

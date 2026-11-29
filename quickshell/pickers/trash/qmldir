@@ -1,0 +1,8 @@
+TrashPicker 1.0 TrashPicker.qml
+TrashHeader 1.0 TrashHeader.qml
+TrashList 1.0 TrashList.qml
+TrashEmptyState 1.0 TrashEmptyState.qml
+TrashFooter 1.0 TrashFooter.qml
+GlideTransition 1.0 GlideTransition.qml
+ActionPill 1.0 ActionPill.qml
+TrashCan 1.0 TrashCan.qml

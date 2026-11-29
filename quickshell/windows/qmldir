@@ -1,17 +1,17 @@
 NotificationToasts 1.0 NotificationToasts.qml
-PowerMenu 1.0 PowerMenu.qml
+PowerMenu 1.0 powermenu/PowerMenu.qml
 VolumeOrb 1.0 VolumeOrb.qml
-VolumeSliderPopup 1.0 VolumeSliderPopup.qml
+VolumeSliderPopup 1.0 volumeslider/VolumeSliderPopup.qml
 WorkspaceOverview 1.0 WorkspaceOverview.qml
-ScreenshotEditor 1.0 ScreenshotEditor.qml
-VideoEditor 1.0 VideoEditor.qml
+ScreenshotEditor 1.0 screenshoteditor/ScreenshotEditor.qml
+VideoEditor 1.0 videoeditor/VideoEditor.qml
 AnimatedWallpaper 1.0 AnimatedWallpaper.qml
 InkBloom 1.0 InkBloom.qml
 AnimMoveFade 1.0 AnimMoveFade.qml
 LockTransition 1.0 LockTransition.qml
 LanguageSubtitles 1.0 LanguageSubtitles.qml
 LanguageVideoPlayer 1.0 LanguageVideoPlayer.qml
-MediaBrowser 1.0 MediaBrowser.qml
+MediaBrowser 1.0 mediabrowser/MediaBrowser.qml
 
 CalculatorWindow 1.0 CalculatorWindow.qml
 DesktopVisualizer 1.0 DesktopVisualizer.qml

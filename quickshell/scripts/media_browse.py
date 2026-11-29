@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Folder browser of the image and video editor (services/MediaBrowserState.qml, windows/MediaBrowser.qml).
+"""Folder browser of the image and video editor (services/MediaBrowserState.qml, windows/mediabrowser/MediaBrowser.qml).
 
   list <folder>   first line JSON:
                     {"dir", "parent", "folders": [{"path", "name", "count", "folders", "covers"}],

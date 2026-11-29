@@ -1,4 +1,4 @@
-// Trash: data and actions for pickers/TrashPicker.qml (the work is done by scripts/trash.py).
+// Trash: data and actions for pickers/trash/TrashPicker.qml (the work is done by scripts/trash.py).
 // Only the trash in the home folder: the one in a vault (.Trash-1000) should not reveal its names here.
 import QtQuick
 import Quickshell

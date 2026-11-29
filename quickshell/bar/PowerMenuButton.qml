@@ -2,7 +2,7 @@ import "../services"
 import QtQuick
 import Quickshell
 
-// Bar icon for the power menu (windows/PowerMenu.qml). Stands on its own at the far right after the clock
+// Bar icon for the power menu (windows/powermenu/PowerMenu.qml). Stands on its own at the far right after the clock
 // (MainBar.qml), not in the icon group: it opens no dropdown but the fullscreen menu.
 // Own tile with rounded corners (Theme.radiusS), colors like the group pill (BarIconGroup):
 // at rest color4 0.12, on hover 0.3.

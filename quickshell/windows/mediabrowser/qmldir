@@ -1,0 +1,6 @@
+MediaBrowser 1.0 MediaBrowser.qml
+BrowserTopBar 1.0 BrowserTopBar.qml
+BrowserPane 1.0 BrowserPane.qml
+BrowserSortDialog 1.0 BrowserSortDialog.qml
+BrowserFooter 1.0 BrowserFooter.qml
+BrowserTile 1.0 BrowserTile.qml

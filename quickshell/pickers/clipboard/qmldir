@@ -1,0 +1,7 @@
+ClipboardPicker 1.0 ClipboardPicker.qml
+ClipboardHeader 1.0 ClipboardHeader.qml
+ClipboardImageStrip 1.0 ClipboardImageStrip.qml
+ClipboardTextList 1.0 ClipboardTextList.qml
+ClipboardFooter 1.0 ClipboardFooter.qml
+PinButton 1.0 PinButton.qml
+IconButton 1.0 IconButton.qml

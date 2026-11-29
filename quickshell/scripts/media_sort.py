@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sort a folder by date: renames all images/videos of a folder so the oldest comes first
-(button in the folder browser, windows/MediaBrowser.qml, only offered in vaults).
+(button in the folder browser, windows/mediabrowser/MediaBrowser.qml, only offered in vaults).
 
   plan <folder> [new|all]   reads the dates, changes nothing. Lines: {"progress": 0..1} while reading, at the end
                             {"plan": {...}} with count, sources, renames, example and "token" for apply

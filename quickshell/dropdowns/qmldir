@@ -1,4 +1,4 @@
-AudioContent 1.0 AudioContent.qml
+AudioContent 1.0 audio/AudioContent.qml
 BatteryContent 1.0 BatteryContent.qml
 BrightnessSlider 1.0 BrightnessSlider.qml
 Card 1.0 Card.qml

@@ -1,6 +1,7 @@
 import "../common"
 import "../services"
 import "./parts"
+import "./vpn"
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -14,6 +15,18 @@ import Quickshell.Io
 // and the camera flies to the selection.
 Item {
     id: globe
+
+    // ==== Bridges: ids that live in the parts (vpn/*.qml), under their old names for core and parts ====
+    readonly property var fly: runtimePart.flyObject
+    readonly property var flyAnim: runtimePart.flyAnimation
+    readonly property var appearAnim: runtimePart.appearAnimation
+    readonly property var introAnim: runtimePart.introAnimation
+    readonly property var inertia: runtimePart.inertiaAnimation
+    readonly property var selFade: runtimePart.selFadeAnimation
+    readonly property var selWave: runtimePart.selWaveAnimation
+    readonly property var countryImage: runtimePart.countryImageItem
+    readonly property var mapImage: runtimePart.mapImageItem
+    readonly property var arc: arcPart
 
     // Filtered servers [{ name, code, label }] and all of them (for a page split that stays stable
     // while typing)
@@ -566,91 +579,9 @@ Item {
         VpnPickerState.globeUsed = true;
     }
 
-    Timer {
-        interval: 60000
-        running: globe.visible
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: globe.updateSun()
-    }
-
-    QtObject {
-        id: fly
-
-        property real fromLon: 0
-        property real fromLat: 0
-        property real dLon: 0
-        property real dLat: 0
-        property real dip: 0
-        // Zoom kink at the start (target change in mid-flight), fades out over the flight
-        property real dip0: 0
-        property real t: 1
-
-        onTChanged: {
-            if (!flyAnim.running)
-                return ;
-
-            globe.lonC = globe.wrapLon(fromLon + dLon * t);
-            globe.latC = fromLat + dLat * t;
-            globe.zoomDip = Math.sin(Math.PI * t) * dip + dip0 * (1 - t);
-        }
-    }
-
-    NumberAnimation {
-        id: flyAnim
-
-        target: fly
-        property: "t"
-        to: 1
-        duration: 800
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Appearance.anim.curves.inOutSoft
-        onStopped: globe.zoomDip = 0
-    }
-
-    NumberAnimation {
-        id: appearAnim
-
-        target: globe
-        property: "appear"
-        from: 0
-        to: 1
-        duration: 1000
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Appearance.anim.curves.outQuint
-    }
-
-    NumberAnimation {
-        id: introAnim
-
-        target: globe
-        property: "introT"
-        from: 0
-        to: 1
-        duration: 1100
-    }
-
-    // After releasing the globe keeps turning with momentum and slows down
-    FrameAnimation {
-        id: inertia
-
-        property real vx: 0
-        property real vy: 0
-
-        onTriggered: {
-            globe.panBy(vx * frameTime, vy * frameTime);
-            const k = Math.exp(-frameTime * 4.5);
-            vx *= k;
-            vy *= k;
-            if (Math.hypot(vx, vy) < 10)
-                stop();
-
-        }
-    }
-
-    FrameAnimation {
-        running: globe.built < Math.max(globe.layout.pills.length, globe.layout.dots.length)
-        onTriggered: globe.built += Math.max(2, Math.ceil(frameTime * 600))
+    GlobeRuntime {
+        id: runtimePart
+        globe: globe
     }
 
     NumberAnimation on satT {
@@ -667,30 +598,6 @@ Item {
         duration: 3.6e+06
         loops: Animation.Infinite
         running: globe.visible
-    }
-
-    FileView {
-        path: Quickshell.env("HOME") + "/.config/quickshell-local/location.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text());
-                if (typeof j.lat === "number" && typeof j.lon === "number")
-                    globe.homeFile = [j.lat, j.lon];
-
-            } catch (e) {
-            }
-        }
-    }
-
-    Process {
-        running: true
-        command: ["timedatectl", "show", "-p", "Timezone", "--value"]
-
-        stdout: StdioCollector {
-            onStreamFinished: globe.timezone = text.trim()
-        }
-
     }
 
     // Mouse anywhere in the globe (takes nothing away): target for the parallax. If it leaves, the tilt
@@ -714,32 +621,10 @@ Item {
         }
     }
 
-    // Only follow while target and state differ (otherwise the animation stands)
-    FrameAnimation {
-        running: globe.visible && Math.abs(globe.panTX - globe.panX) + Math.abs(globe.panTY - globe.panY) > 0.0005
-        onTriggered: {
-            const k = 1 - Math.exp(-frameTime * 5);
-            globe.panX += (globe.panTX - globe.panX) * k;
-            globe.panY += (globe.panTY - globe.panY) * k;
-        }
-    }
-
     // ==== Space behind the planet: stars + dark halo (pickers/shaders/space.frag) ====
-    ShaderEffect {
-        // Stars move away from the mouse (the near layer fully, the far one at 45 % in the shader)
-        property point pan: Qt.point(-globe.panX * globe.parallaxPx, -globe.panY * globe.parallaxPx)
-        property real time: globe.starTime
-        property real radius: globe.radius
-        property point size: Qt.point(width, height)
-        property point center: Qt.point(globe.cx, globe.cy)
-        property color bg: WalColors.color0
-        property color vivid: WalColors.vividAccent
-        property color starColor: WalColors.color7
-
-        anchors.fill: parent
-        z: -2
-        opacity: Math.min(1, globe.appear * 1.5)
-        fragmentShader: Qt.resolvedUrl("shaders/space.frag.qsb")
+    GlobeSpace {
+        id: spacePart
+        globe: globe
     }
 
     // Back half of the orbit (lies below the planet)
@@ -765,127 +650,9 @@ Item {
 
     }
 
-    NumberAnimation {
-        id: selFade
-
-        target: globe
-        property: "selK"
-        from: 0
-        to: 1
-        duration: 380
-        easing.type: Easing.OutCubic
-    }
-
-    NumberAnimation {
-        id: selWave
-
-        target: globe
-        property: "waveT"
-        from: 0
-        to: 1
-        duration: 1600
-        easing.type: Easing.InOutSine
-    }
-
-    FileView {
-        path: String(Qt.resolvedUrl("../resources/globe/countries.json")).replace("file://", "")
-        onLoaded: {
-            try {
-                globe.countryIds = JSON.parse(text());
-            } catch (e) {
-                globe.countryIds = {};
-            }
-        }
-    }
-
-    FileView {
-        path: String(Qt.resolvedUrl("../resources/globe/countries-grid.json")).replace("file://", "")
-        onLoaded: {
-            try {
-                globe.gridRaw = JSON.parse(text());
-            } catch (e) {
-                globe.gridRaw = null;
-            }
-        }
-    }
-
-    // Country map for the shader: numbers must stay exact -> no smoothing, no mipmap
-    Image {
-        id: countryImage
-
-        source: "../resources/globe/countries.png"
-        visible: false
-        smooth: false
-        mipmap: false
-        asynchronous: true
-    }
-
-    // Map for the shader (invisible, only serves as a texture)
-    Image {
-        id: mapImage
-
-        source: "../resources/globe/earth.png"
-        visible: false
-        mipmap: true
-        smooth: true
-        asynchronous: true
-    }
-
-    ShaderEffect {
-        id: sphere
-
-        // Disc = 78 % of the item, the rest is room for the glow around the edge
-        readonly property real disc: 0.78
-        property var map: mapImage
-        property var countries: countryImage
-        property color goodColor: Theme.good
-        property real selId: globe.shownSel
-        property real prevSelId: globe.prevSel
-        property real selK: globe.selK
-        property real waveT: globe.waveT
-        property vector4d selPos: globe.selPos
-        property real activeId: globe.activeCountry
-        readonly property var sc: globe.serverCountries
-        property vector4d srv0: Qt.vector4d(sc[0], sc[1], sc[2], sc[3])
-        property vector4d srv1: Qt.vector4d(sc[4], sc[5], sc[6], sc[7])
-        property vector4d srv2: Qt.vector4d(sc[8], sc[9], sc[10], sc[11])
-        property vector4d srv3: Qt.vector4d(sc[12], sc[13], sc[14], sc[15])
-        property vector4d srv4: Qt.vector4d(sc[16], sc[17], sc[18], sc[19])
-        property vector4d srv5: Qt.vector4d(sc[20], sc[21], sc[22], sc[23])
-        property real lon0: globe.lonV * globe.rad
-        property real lat0: globe.latV * globe.rad
-        property real dist: globe.dist
-        property real px: 1 / globe.radius
-        property real time: 0
-        property color lineColor: WalColors.color7
-        property color accentColor: WalColors.color4
-        property color bodyColor: WalColors.withAlpha(WalColors.color0, 0.62)
-        // Hue of the tint of surface and atmosphere (fades along on a wallpaper change)
-        property color tintColor: WalColors.vividAccent
-        // Sun direction in the shader's coordinate system (longitude relative to the view center)
-        property vector4d sunDir: {
-            const p = globe.sunLat * globe.rad;
-            const l = (globe.sunLon - globe.lonV) * globe.rad;
-            return Qt.vector4d(Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l), 0);
-        }
-
-        x: globe.cx - width / 2
-        y: globe.cy - height / 2
-        width: globe.radius * 2 / disc
-        height: width
-        visible: mapImage.status === Image.Ready && countryImage.status === Image.Ready
-        opacity: Math.min(1, globe.appear * 2.5)
-        scale: 0.9 + 0.1 * globe.appear
-        fragmentShader: Qt.resolvedUrl("shaders/globe.frag.qsb")
-
-        NumberAnimation on time {
-            from: 0
-            to: 3600
-            duration: 3.6e+06
-            loops: Animation.Infinite
-            running: globe.visible
-        }
-
+    GlobeSphere {
+        id: spherePart
+        globe: globe
     }
 
     // Front half of the orbit (lies above the planet)
@@ -913,142 +680,21 @@ Item {
 
     // Satellite with a short tail (like the comet at the black hole). In front above, behind below the planet.
     // Only position and opacity change, never the size.
-    Item {
-        readonly property bool live: globe.activeName !== ""
-        readonly property color tone: live ? Qt.lighter(WalColors.vividAccent, 1.2) : WalColors.withAlpha(WalColors.color7, 0.7)
-
-        anchors.fill: parent
-        z: globe.satFront ? 0.6 : -0.5
-        opacity: globe.appear
-
-        Repeater {
-            model: 7
-
-            Rectangle {
-                required property int index
-                readonly property point p: globe.orbitPt(globe.satT - (index + 1) * 0.035)
-
-                x: p.x - 1.5
-                y: p.y - 1.5
-                width: 3
-                height: 3
-                radius: 1.5
-                color: parent.tone
-                opacity: 0.6 * (1 - index / 7)
-            }
-
-        }
-
-        Sparkle {
-            readonly property point p: globe.orbitPt(globe.satT)
-
-            x: Math.round(p.x - width / 2)
-            y: Math.round(p.y - height / 2)
-            size: 5
-            color: parent.tone
-            glowColor: parent.live ? WalColors.vividAccent : WalColors.color7
-            twinkle: 0.5 + 0.5 * Math.sin(globe.starTime * 2.2)
-        }
-
+    GlobeSatellite {
+        id: satellitePart
+        globe: globe
     }
 
     // Three fixed sparkle stars in the space around the planet (as in the Wi-Fi/Bluetooth picker)
-    Repeater {
-        // [x, y] relative to the planet center in radii, size, phase
-        model: [[-1.75, -0.95, 6, 0], [1.62, -1.02, 4.5, 2.1], [1.38, 1.12, 5, 4.3]]
-
-        Sparkle {
-            required property var modelData
-
-            x: Math.round(globe.cx + globe.radius * modelData[0] - width / 2)
-            y: Math.round(globe.cy + globe.radius * modelData[1] - height / 2)
-            z: -1
-            // Front stars: parallax a bit stronger; shifted as a finished image (softly filtered),
-            // so they glide smoothly and the fine rays do not flicker
-            layer.enabled: true
-            layer.smooth: true
-            transform: Translate {
-                x: -globe.panX * globe.parallaxPx * 1.3
-                y: -globe.panY * globe.parallaxPx * 1.3
-            }
-            size: modelData[2]
-            color: Qt.lighter(WalColors.color7, 1.05)
-            glowColor: WalColors.vividAccent
-            twinkle: 0.5 + 0.5 * Math.sin(globe.starTime * (0.5 + modelData[3] * 0.06) + modelData[3])
-            opacity: 0.75 * globe.appear
-        }
-
+    GlobeSparkles {
+        id: sparklesPart
+        globe: globe
     }
 
     // Dragging rotates, double click resets the view
-    MouseArea {
-        id: dragArea
-
-        property real lastX: 0
-        property real lastY: 0
-        property real lastT: 0
-        // Distance since pressing: whoever drags (rotates) does not trigger a click on release
-        property real moved: 0
-
-        x: globe.cx - globe.radius
-        y: globe.cy - globe.radius
-        width: globe.radius * 2
-        height: width
-        hoverEnabled: true
-        cursorShape: pressed ? Qt.ClosedHandCursor : (globe.hoverCountryServer !== "" ? Qt.PointingHandCursor : Qt.OpenHandCursor)
-        onExited: globe.hoverCountryServer = ""
-        // A click on a country with a server connects (like a click on the dot)
-        onClicked: {
-            if (moved > 5 || globe.hoverCountryServer === "")
-                return ;
-
-            globe.select(globe.hoverCountryServer, false);
-            globe.activated(globe.selectedEntry);
-        }
-        onPressed: (mouse) => {
-            moved = 0;
-            if (Math.hypot(mouse.x - globe.radius, mouse.y - globe.radius) > globe.radius) {
-                mouse.accepted = false;
-                return ;
-            }
-            flyAnim.stop();
-            inertia.stop();
-            inertia.vx = 0;
-            inertia.vy = 0;
-            lastX = mouse.x;
-            lastY = mouse.y;
-            lastT = Date.now();
-        }
-        onPositionChanged: (mouse) => {
-            if (!pressed) {
-                // Hover on countries: if a country with a server is under the pointer, it is selected
-                const id = globe.countryAtScreen(mouse.x - globe.radius, mouse.y - globe.radius);
-                const name = globe.countryServer[id] || "";
-                globe.hoverCountryServer = name;
-                if (name !== "" && name !== globe.selectedName && globe.hoverMoved(dragArea, mouse))
-                    globe.select(name, false);
-
-                return ;
-            }
-            const dx = mouse.x - lastX;
-            moved += Math.hypot(dx, mouse.y - lastY);
-            const dy = mouse.y - lastY;
-            const now = Date.now();
-            const dt = Math.max(1, now - lastT) / 1000;
-            globe.panBy(dx, dy);
-            inertia.vx = 0.55 * inertia.vx + 0.45 * dx / dt;
-            inertia.vy = 0.55 * inertia.vy + 0.45 * dy / dt;
-            lastX = mouse.x;
-            lastY = mouse.y;
-            lastT = now;
-        }
-        onReleased: {
-            // Held still briefly before releasing: no momentum
-            if (Date.now() - lastT < 70 && Math.hypot(inertia.vx, inertia.vy) > 80)
-                inertia.start();
-
-        }
-        onDoubleClicked: globe.resetView()
+    GlobeDragArea {
+        id: dragPart
+        globe: globe
     }
 
     WheelHandler {
@@ -1094,74 +740,9 @@ Item {
     }
 
     // ==== Connection arc (only when connected): dotted like the orbit, a light dot travels on it ====
-    Item {
-        id: arc
-
-        readonly property color tone: Qt.tint(Qt.lighter(WalColors.color7, 1.1), Qt.rgba(Theme.good.r, Theme.good.g, Theme.good.b, 0.55))
-
-        anchors.fill: parent
-        opacity: globe.activeName !== "" && globe.arcPts.length > 0 ? globe.appear : 0
-        visible: opacity > 0.01
-
-        Repeater {
-            model: globe.arcPts.length
-
-            Rectangle {
-                id: arcDot
-
-                required property int index
-                readonly property var pt: globe.arcPts[index] ?? ({ "x": 0, "y": 0, "t": 0, "vis": 0 })
-                readonly property real head: Math.exp(-Math.pow((pt.t - globe.arcPulse) / 0.07, 2))
-
-                x: globe.cx + pt.x - width / 2
-                y: globe.cy + pt.y - height / 2
-                width: 3
-                height: 3
-                radius: 1.5
-                color: arc.tone
-                opacity: pt.vis * (0.5 + 0.5 * head)
-            }
-
-        }
-
-        // Own location: small dot with a softly breathing ring
-        Item {
-            readonly property vector3d p: globe.homeLL ? globe.project(globe.homeLL[0], globe.homeLL[1]) : Qt.vector3d(0, 0, 0)
-
-            x: globe.cx + p.x
-            y: globe.cy + p.y
-            opacity: p.z
-
-            Rectangle {
-                x: -3
-                y: -3
-                width: 6
-                height: 6
-                radius: 3
-                color: arc.tone
-            }
-
-            Rectangle {
-                x: -7
-                y: -7
-                width: 14
-                height: 14
-                radius: 7
-                color: "transparent"
-                border.width: 1
-                border.color: arc.tone
-                opacity: 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(globe.starTime * 1.6))
-            }
-
-        }
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 400
-            }
-
-        }
-
+    GlobeArc {
+        id: arcPart
+        globe: globe
     }
 
     NumberAnimation on arcPulse {
@@ -1173,636 +754,28 @@ Item {
     }
 
     // ==== Lines + pills ====
-    Repeater {
-        model: ScriptModel {
-            values: globe.layout.pills.slice(0, globe.built)
-        }
-
-        delegate: Item {
-            id: call
-
-            required property string modelData
-            readonly property var node: globe.layout.map[modelData] ?? null
-            readonly property bool ok: node !== null && node.side !== 0
-            readonly property int side: ok ? node.side : -1
-            readonly property bool isSelected: globe.selectedName === modelData
-            readonly property bool isActive: globe.activeName === modelData
-            readonly property bool hasDot: ok && node.geo
-            readonly property bool switching: VpnPickerState.busy && (VpnPickerState.pendingFrom === modelData || VpnPickerState.pendingTo === modelData)
-            readonly property vector3d pos: hasDot ? globe.project(node.lat, node.lon) : Qt.vector3d(0, 0, 0)
-            readonly property real targetDy: ok ? globe.rowY(node.row, node.rows) : 0
-            // The row glides to its new place when filtering (not when created)
-            property real dy: targetDy
-            property bool ready: false
-            // Anchor point of the line at the pill (inner edge, middle)
-            readonly property real ax: globe.cx + side * globe.arcX(dy)
-            readonly property real dockY: globe.cy + dy
-            readonly property bool dockColumn: ok && globe.dockEntry !== null
-                && globe.dockEntry.side === side
-            readonly property real dockDistance: dockColumn ? node.row - globe.dockEntry.row : 0
-            // Constant target value on the whole row; neighbors grow along softly.
-            readonly property real dockWeight: dockColumn ? Math.exp(-dockDistance * dockDistance / 0.98) : 0
-            property real magnify: dockWeight
-            property real dockShift: dockColumn ? Math.sign(dockDistance) * 2 * (1 - dockWeight) : 0
-            readonly property real ay: dockY + dockShift
-
-            Behavior on magnify {
-                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
-            }
-            Behavior on dockShift {
-                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
-            }
-            readonly property real px: globe.cx + pos.x
-            // Line start: on the left the content (flag, name, check mark) ends before the edge of the invisible pill,
-            // there the line begins, otherwise it would hang in the void with a gap. With a selection background (hot)
-            // the start glides to the edge of the background. On the right the flag sits at the edge, there it stays ax.
-            readonly property real contentEdge: side < 0
-                ? ax - globe.pillW + (activeMark.active || activeMark.busy ? activeMark.x + activeMark.width : label.x + label.width) + 6
-                : ax
-            readonly property real lineX: contentEdge + (ax - contentEdge) * hot
-            readonly property real py: globe.cy + pos.y
-            property real hot: isSelected ? 1 : 0
-            property real press: pillMouse.pressed ? 1 : 0
-            // Pills glide in one after another from outside (from top to bottom), each softly on its own
-            readonly property real shownRaw: Math.max(0, Math.min(1, (globe.introT - 0.1 - (ok ? node.row : 0) * 0.022) / 0.26))
-            readonly property real shown: shownRaw * shownRaw * (3 - 2 * shownRaw)
-            // Lines only when the camera has almost arrived: before, their ends would sweep over
-            // the globe with the approach
-            readonly property real lineRaw: Math.max(0, Math.min(1, (globe.introT - 0.66) / 0.3))
-            readonly property real lineShown: lineRaw * lineRaw * (3 - 2 * lineRaw)
-            // A line only for the selection (= hover) and the active connection: all 22 at once ran together
-            // into a net over central Europe, the important line got lost in it
-            property real lineK: isSelected || isActive || switching ? 1 : 0
-            // Flag and extra line full only on selection/connection; otherwise the flag desaturated, the line gone
-            property real focusK: isSelected || isActive || switching ? 1 : 0
-
-            Behavior on lineK {
-                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-            }
-            Behavior on focusK {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-
-            anchors.fill: parent
-            visible: ok
-            z: isSelected ? 2 : 1
-            Component.onCompleted: ready = true
-
-            Shape {
-                anchors.fill: parent
-                visible: call.hasDot && call.lineK > 0.001
-                // Behind the horizon: no line (otherwise they all run together at the edge)
-                opacity: call.lineShown * call.pos.z * call.lineK
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    strokeWidth: 1.2 + 0.8 * call.hot
-                    strokeColor: call.isActive ? WalColors.withAlpha(Theme.good, 0.45 + 0.45 * call.hot) : Qt.tint(WalColors.withAlpha(WalColors.color7, 0.24), WalColors.withAlpha(WalColors.color4, call.hot))
-                    fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap
-                    startX: call.lineX
-                    startY: call.ay
-
-                    PathCubic {
-                        x: call.px
-                        y: call.py
-                        control1X: call.lineX - call.side * Math.abs(call.px - call.lineX) * 0.5
-                        control1Y: call.ay
-                        control2X: call.px + call.side * Math.abs(call.px - call.lineX) * 0.3
-                        control2Y: call.py
-                    }
-
-                }
-
-            }
-
-            // No effect geometry per country when opening. Only the new target
-            // loads the tail; after the last pulse it is released again.
-            Loader {
-                id: connectionEnergy
-                readonly property bool requested: VpnPickerState.busy && VpnPickerState.pendingTo === call.modelData
-                readonly property real arrival: item ? item.arrival : 0
-                readonly property real arrivalProgress: item ? item.arrivalProgress : 0
-                readonly property color tone: call.isActive && !call.switching ? Theme.good : WalColors.color4
-                property bool retained: false
-                function releaseWhenFinished() {
-                    if (!requested && (!item || !item.playing))
-                        retained = false;
-                }
-                onRequestedChanged: {
-                    if (requested)
-                        retained = true;
-                    else
-                        Qt.callLater(releaseWhenFinished);
-                }
-                onLoaded: retained = true
-                onVisibleChanged: {
-                    if (!visible)
-                        retained = false;
-                }
-                anchors.fill: parent
-                visible: call.hasDot && call.pos.z > 0.01 && call.lineShown > 0.01
-                active: visible && (requested || retained)
-                opacity: call.lineShown * call.pos.z
-                Connections {
-                    target: connectionEnergy.item
-                    function onPlayingChanged() {
-                        Qt.callLater(connectionEnergy.releaseWhenFinished);
-                    }
-                }
-                sourceComponent: ConnectionEnergy {
-                    busy: connectionEnergy.requested
-                    allowed: !VpnPickerState.busy || VpnPickerState.pendingTo === call.modelData
-                    tone: connectionEnergy.tone
-                    // From the location on the globe to the line connection at the tile.
-                    startPoint: Qt.point(call.px, call.py)
-                    control1: Qt.point(call.px + call.side * Math.abs(call.px - call.lineX) * 0.3, call.py)
-                    control2: Qt.point(call.lineX - call.side * Math.abs(call.px - call.lineX) * 0.5, call.ay)
-                    endPoint: Qt.point(call.lineX, call.ay)
-                }
-            }
-
-            Rectangle {
-                id: pill
-
-                x: call.side < 0 ? call.ax - width : call.ax
-                y: call.ay - height / 2
-                width: globe.pillW
-                height: globe.pillH
-                radius: height / 2
-                // No frame, no box: outlined buttons looked glued onto space (like the Bluetooth devices
-                // before). Only the selection gets a touch of background; the connection shows text + check mark
-                color: WalColors.withAlpha(WalColors.color4, 0.13 * call.hot)
-                opacity: call.shown * (call.hasDot && call.pos.z <= 0 ? 0.55 + 0.45 * call.hot : 1)
-                scale: 1 + 0.045 * call.magnify - 0.012 * call.press
-                transformOrigin: call.side < 0 ? Item.Right : Item.Left
-
-                transform: Translate {
-                    x: call.side * (1 - call.shown) * 22
-                }
-
-                Loader {
-                    anchors.fill: parent
-                    active: connectionEnergy.item !== null
-                    sourceComponent: Item {
-                        // The arrival only plays on the new target: a bright edge pulse
-                        // and a wider, short shine from the connection to the outer edge.
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: -7 * connectionEnergy.arrivalProgress
-                            radius: pill.radius + 7 * connectionEnergy.arrivalProgress
-                            color: "transparent"
-                            border.width: 1.5
-                            border.color: connectionEnergy.tone
-                            opacity: connectionEnergy.arrival * 0.85
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: pill.radius
-                            color: "transparent"
-                            border.width: 2
-                            border.color: Qt.lighter(connectionEnergy.tone, 1.35)
-                            opacity: connectionEnergy.arrival * 0.75
-                        }
-                        ClippingRectangle {
-                            anchors.fill: parent
-                            radius: pill.radius
-                            color: "transparent"
-                            visible: connectionEnergy.arrival > 0.001
-                            Rectangle {
-                                width: 85
-                                height: parent.height
-                                x: call.side > 0
-                                    ? -width + (parent.width + width) * connectionEnergy.arrivalProgress
-                                    : parent.width - (parent.width + width) * connectionEnergy.arrivalProgress
-                                opacity: connectionEnergy.arrival * 0.28
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: "transparent" }
-                                    GradientStop { position: 0.5; color: Qt.lighter(connectionEnergy.tone, 1.4) }
-                                    GradientStop { position: 1; color: "transparent" }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Round flag (drawn twice as big and scaled down: smooth rounding)
-                Item {
-                    id: flag
-
-                    anchors.left: parent.left
-                    anchors.leftMargin: 7
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 26
-                    height: 26
-                    layer.enabled: true
-                    layer.smooth: true
-                    layer.mipmap: true
-                    layer.textureSize: Qt.size(width * 2, height * 2)
-                    // Colorful flags were the only saturated thing in the scene: gray when idle (half desaturated they looked
-                    // dirty brown), on selection/connection the color fades in
-                    layer.effect: MultiEffect {
-                        saturation: -(1 - call.focusK)
-                    }
-                    opacity: 0.6 + 0.4 * call.focusK
-
-                    ClippingRectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        color: WalColors.withAlpha(WalColors.color7, 0.1)
-
-                        Image {
-                            id: flagImg
-
-                            anchors.fill: parent
-                            source: call.ok && call.node.code !== "" ? "../resources/flags/" + call.node.code + ".svg" : ""
-                            sourceSize: Qt.size(70, 52)
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            visible: flagImg.status !== Image.Ready
-                            text: call.ok && call.node.code !== "" ? call.node.code.toUpperCase() : globe.icShield
-                            font.family: Theme.font
-                            font.pixelSize: 10
-                            font.bold: true
-                            color: WalColors.color4
-                        }
-
-                    }
-
-                }
-
-                // As wide as the text (at most up to the room for the check mark): without a frame a check mark at the
-                // outer edge would have floated lost in the void, now it stands right after the name
-                Column {
-                    id: label
-
-                    anchors.left: flag.right
-                    anchors.leftMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(Math.max(nameText.implicitWidth, subText.implicitWidth), pill.width - 7 - flag.width - 10 - activeMark.width - 8 - 9)
-                    spacing: 0
-
-                    Text {
-                        id: nameText
-
-                        width: parent.width
-                        text: call.ok ? call.node.label : ""
-                        font.family: Theme.fontUi
-                        font.pixelSize: 13
-                        font.weight: Font.Medium
-                        color: WalColors.withAlpha(WalColors.color7, 0.8 + 0.2 * call.hot)
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        id: subText
-
-                        width: parent.width
-                        // Only on selection/connection (vpn-xx in every row said nothing new); opens softly,
-                        // the name glides up from the middle meanwhile
-                        height: implicitHeight * call.focusK
-                        opacity: call.focusK
-                        visible: call.focusK > 0.01
-                        // Active + selected pill: click/Enter disconnects -> show that too
-                        // During the switch (the picker stays open) the pill shows what is happening right now
-                        text: call.switching ? (call.modelData === VpnPickerState.pendingTo ? "Connecting…" : "Disconnecting…") : (call.isActive ? (call.isSelected ? "Disconnect" : "Connected") : call.modelData)
-                        font.family: Theme.fontUi
-                        font.pixelSize: 10
-                        color: call.switching ? WalColors.color4 : (call.isActive ? (call.isSelected ? Theme.bad : Theme.good) : WalColors.withAlpha(WalColors.color7, 0.42))
-                        elide: Text.ElideRight
-                    }
-
-                }
-
-                VpnConnectionIndicator {
-                    id: activeMark
-                    anchors.left: label.right
-                    anchors.leftMargin: 8
-                    anchors.verticalCenter: parent.verticalCenter
-                    active: call.isActive
-                    busy: call.switching
-                    pulseEnabled: !call.hasDot || call.pos.z <= 0.01
-                }
-
-            }
-
-            // Fixed hit zone, independent of the subtle enlargement.
-            MouseArea {
-                id: pillMouse
-                x: call.side < 0 ? call.ax - width : call.ax
-                y: call.dockY - height / 2
-                width: globe.pillW
-                height: globe.pillH
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    globe.select(call.modelData, false);
-                    globe.activated(call.node);
-                }
-            }
-
-            Behavior on dy {
-                enabled: call.ready
-
-                NumberAnimation {
-                    duration: 360
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Appearance.anim.curves.outQuint
-                }
-
-            }
-
-            // Short color reaction matching the direct dock movement.
-            Behavior on hot {
-                NumberAnimation {
-                    duration: 120
-                    easing.type: Easing.OutCubic
-                }
-            }
-
-            Behavior on press {
-                NumberAnimation {
-                    duration: 110
-                    easing.type: Easing.OutCubic
-                }
-            }
-
-        }
-
+    GlobePills {
+        id: pillsPart
+        globe: globe
     }
 
     // ==== Dots on the globe ====
-    Repeater {
-        model: ScriptModel {
-            values: globe.layout.dots.slice(0, globe.built)
-        }
-
-        delegate: Item {
-            id: dot
-
-            required property string modelData
-            readonly property var node: globe.layout.map[modelData] ?? null
-            readonly property vector3d pos: node ? globe.project(node.lat, node.lon) : Qt.vector3d(0, 0, 0)
-            readonly property bool isSelected: globe.selectedName === modelData
-            readonly property bool isActive: globe.activeName === modelData
-            readonly property color tone: isActive ? Theme.good : WalColors.color4
-            property real hot: isSelected ? 1 : 0
-
-            x: globe.cx + pos.x
-            y: globe.cy + pos.y
-            z: isSelected ? 3 : (isActive ? 2 : 1)
-            opacity: pos.z * Math.min(1, globe.appear * 2)
-            visible: opacity > 0.01
-
-            // The active connection sends out rings
-            Repeater {
-                model: dot.isActive ? 2 : 0
-
-                Rectangle {
-                    id: ping
-
-                    required property int index
-
-                    anchors.centerIn: parent
-                    width: 12
-                    height: 12
-                    radius: height / 2
-                    color: "transparent"
-                    border.width: 1.5
-                    border.color: Theme.good
-                    opacity: 0
-
-                    SequentialAnimation {
-                        running: dot.visible
-                        loops: Animation.Infinite
-
-                        PauseAnimation {
-                            duration: ping.index * 900
-                        }
-
-                        ParallelAnimation {
-                            NumberAnimation {
-                                target: ping
-                                property: "scale"
-                                from: 1
-                                to: 4.2
-                                duration: 1800
-                                easing.type: Easing.OutCubic
-                            }
-
-                            NumberAnimation {
-                                target: ping
-                                property: "opacity"
-                                from: 0.7
-                                to: 0
-                                duration: 1800
-                                easing.type: Easing.OutCubic
-                            }
-
-                        }
-
-                        PauseAnimation {
-                            duration: (1 - ping.index) * 900
-                        }
-
-                    }
-
-                }
-
-            }
-
-            // Server as a ring with a bright core: stands out from the round city lights. The middle is
-            // darkened, so no city lights shine through. Fixed size, the selection only raises
-            // brightness and glow (the selection ring is drawn by the marker).
-            Rectangle {
-                anchors.centerIn: parent
-                width: 22
-                height: 22
-                radius: height / 2
-                color: WalColors.withAlpha(dot.isActive ? Theme.good : WalColors.vividAccent, 0.1 + 0.14 * dot.hot)
-            }
-
-            // Grows slightly on hover: via scale (transform), not via the width - so the middle stays
-            // fixed and the fine ring does not tremble
-            Rectangle {
-                anchors.centerIn: parent
-                width: 12
-                height: 12
-                radius: height / 2
-                scale: 1 + 0.3 * dot.hot
-                color: WalColors.withAlpha(WalColors.color0, 0.75)
-                border.width: 1.6
-                border.color: dot.isActive ? Theme.good : Qt.lighter(WalColors.vividAccent, 1.1 + 0.3 * dot.hot)
-            }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: 4
-                height: 4
-                radius: height / 2
-                color: dot.isActive ? Qt.lighter(Theme.good, 1.3) : Qt.lighter(WalColors.color7, 1.1 + 0.15 * dot.hot)
-            }
-
-            MouseArea {
-                id: dotMouse
-
-                anchors.centerIn: parent
-                width: 24
-                height: 24
-                enabled: dot.pos.z > 0.3
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onContainsMouseChanged: {
-                    if (containsMouse)
-                        globe.hoverDot = dot.modelData;
-                    else if (globe.hoverDot === dot.modelData)
-                        globe.hoverDot = "";
-                }
-                // If the dot under the mouse disappears (filter), hoverDot must not get stuck
-                Component.onDestruction: {
-                    if (globe.hoverDot === dot.modelData)
-                        globe.hoverDot = "";
-                }
-                onPositionChanged: (mouse) => {
-                    if (globe.hoverMoved(dotMouse, mouse))
-                        globe.select(dot.modelData, false);
-
-                }
-                onClicked: {
-                    globe.select(dot.modelData, false);
-                    globe.activated(dot.node);
-                }
-            }
-
-            // Slight overshoot: the ring "pops" briefly on hover
-            Behavior on hot {
-                NumberAnimation {
-                    duration: 260
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 1.6
-                }
-
-            }
-
-        }
-
+    GlobeDots {
+        id: dotsPart
+        globe: globe
     }
 
     // ==== Selection on the globe: ONE ring + name for all dots (instead of shapes in every dot -
     // that held up the build noticeably when opening). Plain: the ring contracts, the name fades in.
-    Item {
-        id: marker
-
-        readonly property var node: globe.selectedEntry
-        readonly property bool shown: node !== null && node.geo
-        readonly property vector3d pos: shown ? globe.project(node.lat, node.lon) : Qt.vector3d(0, 0, 0)
-        readonly property color tone: shown && node.name === globe.activeName ? Theme.good : WalColors.color7
-        property real pop: 1
-
-        x: globe.cx + pos.x
-        y: globe.cy + pos.y
-        visible: shown && pos.z > 0.01
-        opacity: pos.z * Math.min(1, globe.appear * 2)
-
-        Connections {
-            function onSelectedNameChanged() {
-                popAnim.restart();
-            }
-
-            target: globe
-        }
-
-        NumberAnimation {
-            id: popAnim
-
-            target: marker
-            property: "pop"
-            from: 0
-            to: 1
-            duration: 200
-            easing.type: Easing.OutCubic
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: 22
-            height: 22
-            radius: height / 2
-            color: "transparent"
-            border.width: 1.5
-            border.color: marker.tone
-            scale: 1.7 - 0.7 * marker.pop
-            opacity: marker.pop
-        }
-
-        Text {
-            x: -width / 2
-            y: -32 + 4 * (1 - marker.pop)
-            text: marker.shown ? marker.node.label : ""
-            font.family: Theme.fontUi
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
-            color: marker.tone
-            style: Text.Outline
-            styleColor: WalColors.withAlpha(WalColors.color0, 0.9)
-            opacity: marker.pop
-        }
-
+    GlobeMarker {
+        id: markerPart
+        globe: globe
     }
 
     // ==== Status below the globe ====
-    Column {
-        visible: globe.showStatus
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: globe.cy + globe.radius + 26
-        spacing: 8
-        opacity: Math.max(0, globe.appear * 2 - 1)
-
-        Rectangle {
-            readonly property var active: VpnPickerState.connections.find((c) => {
-                return c.name === globe.activeName;
-            })
-
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: statusRow.implicitWidth + 26
-            height: 28
-            radius: height / 2
-            color: WalColors.withAlpha(active ? Theme.good : Theme.bad, 0.1)
-            border.width: 1
-            border.color: WalColors.withAlpha(active ? Theme.good : Theme.bad, 0.4)
-
-            Row {
-                id: statusRow
-
-                anchors.centerIn: parent
-                spacing: 8
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: parent.parent.active ? globe.icShield : globe.icShieldOff
-                    font.family: Theme.font
-                    font.pixelSize: 13
-                    color: parent.parent.active ? Theme.good : Theme.bad
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: VpnPickerState.busy ? "Switching…" : (parent.parent.active ? "Connected · " + parent.parent.active.label : "Exposed")
-                    font.family: Theme.fontUi
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                    color: parent.parent.active ? Theme.good : Theme.bad
-                }
-
-            }
-
-        }
-
+    GlobeStatus {
+        id: statusPart
+        globe: globe
     }
 
     Text {

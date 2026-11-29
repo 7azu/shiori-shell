@@ -1,4 +1,4 @@
-// State of the video editor (from yazi: scripts/open_video.sh, UI: windows/VideoEditor.qml).
+// State of the video editor (from yazi: scripts/open_video.sh, UI: windows/videoeditor/VideoEditor.qml).
 // Everything stays non-destructive until export; the preview computes live, ffmpeg only on save
 // (scripts/video_edit.py). The color formulas there are matched to the preview's MultiEffect.
 // As in the image editor: all videos of the folder can be browsed, each keeps its edits.
@@ -108,7 +108,7 @@ Singleton {
         isOpen = true;
     }
 
-    // From the folder browser (windows/MediaBrowser): open a video also in another folder. The
+    // From the folder browser (windows/mediabrowser/MediaBrowser): open a video also in another folder. The
     // edits of the previous videos stay (sessions depend on the path), the strip shows the new folder
     function openInFolder(file) {
         if (exporting || !file)

@@ -1,0 +1,4 @@
+VolumeSliderPopup 1.0 VolumeSliderPopup.qml
+VolumePanelShape 1.0 VolumePanelShape.qml
+VolumeMixer 1.0 VolumeMixer.qml
+VolumeTopRow 1.0 VolumeTopRow.qml

@@ -75,7 +75,7 @@ Item {
         easing.type: Easing.InOutSine
     }
 
-    // Druckwelle
+    // Shock wave
     Rectangle {
         anchors.centerIn: parent
         width: burst.size * (0.8 + 5 * burst.burstT)

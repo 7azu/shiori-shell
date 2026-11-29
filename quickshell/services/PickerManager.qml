@@ -44,7 +44,7 @@ QtObject {
     property bool useBackdrop: true
     // Own workspace for everything the media picker plays: meanwhile you can freely switch to other
     // workspaces, the player (and the picker behind it) stay there. The bar shows a
-    // media icon for it (bar/Workspaces.qml), Hyprland opens mpv there directly by rule
+    // media icon for it (bar/workspaces/Workspaces.qml), Hyprland opens mpv there directly by rule
     readonly property int playerWorkspace: 13
     // PID of a player that keeps running without the picker (picker closed during playback or
     // opened elsewhere). Here instead of in the media picker, because that one is unloaded after closing. A new
