@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Screenshots of the real image/video editor windows, without disturbing the running shell or the screen
-# (technique: see tools/ui-shot.qml). For UI work on windows/ScreenshotEditor.qml, VideoEditor.qml,
+# (technique: see tools/ui-shot.qml). For UI work on windows/screenshoteditor/ScreenshotEditor.qml, VideoEditor.qml,
 # MediaBrowser.qml and the common/Ios* building blocks.
 #
 #   tools/ui-shot [options] <image-or-video>

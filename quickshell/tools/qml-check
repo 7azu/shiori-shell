@@ -20,8 +20,10 @@ import sys
 import time
 
 NOISE = ("is not creatable", 'Member "durations" not found', 'Member "curves" not found', "pragma ComponentBehavior",
-         # Parts of a module access the core through their picker property (e.g. pickers/language/*)
-         "picker is a member of a parent element")
+         # Parts of a module access the core through a property (picker in pickers/language/*, editor in the
+         # editors, dialog in windows/polkit/*, menu in windows/powermenu/* ...)
+         ) + tuple(name + " is a member of a parent element"
+                   for name in ("picker", "editor", "browser", "globe", "ws", "audio", "win", "dialog", "menu", "host"))
 SEVERITY = {1: "ERROR", 2: "WARN", 3: "INFO", 4: "HINT"}
 
 

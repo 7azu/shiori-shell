@@ -85,11 +85,31 @@ ShellRoot {
         }
     }
 
+    // The editors' dimming + blur (common/ModalBackdrop) is its own full-screen window on the Top layer:
+    // without this it would dim the user's real screen while the shot runs. `visible: shown` is broken
+    // on purpose, so it stays hidden when the editor opens. Not part of the captured content.
+    function hideBackdrops(win) {
+        let n = 0;
+        const d = win.data || [];
+        for (let i = 0; i < d.length; i++) {
+            if (d[i] && d[i].veilOpacity !== undefined && d[i].dim !== undefined) {
+                d[i].visible = false;
+                n++;
+            }
+        }
+        return n;
+    }
+
     // 1) Open the file
     Timer {
         interval: 600
         running: true
         onTriggered: {
+            if (root.hideBackdrops(img) + root.hideBackdrops(vid) < 2) {
+                console.error("ui-shot: editor backdrops not found, aborting so the screen is not dimmed");
+                Qt.quit();
+                return;
+            }
             if (root.which === "image")
                 ScreenshotEditorState.openFolderFile(root.file);
             else
