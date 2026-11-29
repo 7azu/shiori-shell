@@ -53,9 +53,12 @@ hl.env("GLFW_IM_MODULE", "ibus")
 -- ┌────────────────────────────────────────────────────────────┐
 -- │  SSH AGENT                                                 │
 -- └────────────────────────────────────────────────────────────┘
--- systemd socket, started in autostart.lua: keeps the SSH key after it is unlocked at login,
--- so git/ssh (dotfiles sync, push) don't ask for the passphrase every time
+-- systemd socket, started in autostart.lua: keeps the SSH key after it is unlocked once
+-- (AddKeysToAgent in ~/.ssh/config), so git/ssh (dotfiles sync, push) don't ask every time
 local runtime = os.getenv("XDG_RUNTIME_DIR") or ("/run/user/" .. (os.getenv("UID") or "1000"))
 hl.env("SSH_AUTH_SOCK", runtime .. "/ssh-agent.socket")
--- passphrase prompt as a window (pinentry-qt) instead of in the terminal
+-- passphrase prompt in the shell's password dialog (pinentry-qt without the shell), see the script
 hl.env("SSH_ASKPASS", os.getenv("HOME") .. "/.config/hypr/scripts/ssh-askpass")
+-- also when ssh runs in a terminal (without it, ssh asks in the terminal); a plain TTY without
+-- Wayland still asks in the terminal
+hl.env("SSH_ASKPASS_REQUIRE", "prefer")

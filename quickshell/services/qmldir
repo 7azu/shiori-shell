@@ -56,6 +56,7 @@ singleton SettingsState 1.0 SettingsState.qml
 singleton NightLight 1.0 NightLight.qml
 singleton WeatherState 1.0 WeatherState.qml
 singleton PolkitState 1.0 PolkitState.qml
+singleton AskpassState 1.0 AskpassState.qml
 singleton IdleState 1.0 IdleState.qml
 singleton DisplayState 1.0 DisplayState.qml
 singleton KeepAwake 1.0 KeepAwake.qml

@@ -416,11 +416,11 @@ Singleton {
             }]
         }, {
             "title": "Password prompt",
-            "footer": "When an app asks for administrator rights. While the shell is not running, hyprpolkitagent takes over by itself.",
+            "footer": "When an app asks for administrator rights, and for the passphrase of your SSH key. While the shell is not running, hyprpolkitagent and pinentry take over by themselves.",
             "rows": [{
                 "key": "settings:polkit.ownDialog",
                 "label": "Shell password dialog",
-                "desc": "Asks for your password in a card in the look of the shell. Off: hyprpolkitagent's own window.",
+                "desc": "Asks for your password or SSH passphrase in a card in the look of the shell. Off: the windows of hyprpolkitagent and pinentry.",
                 "type": "toggle"
             }]
         }]

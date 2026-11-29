@@ -26,6 +26,14 @@ Item {
     // The first text is simply there, only later ones change softly
     property bool ready: false
 
+    // Shows the current text at once, without the change (e.g. when a window opens with new content)
+    function snap() {
+        anim.stop();
+        previous = "";
+        current = text;
+        t = 1;
+    }
+
     implicitWidth: now.implicitWidth
     implicitHeight: now.implicitHeight
     Component.onCompleted: {

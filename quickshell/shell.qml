@@ -71,7 +71,7 @@ ShellRoot {
 
     SettingsWindow {}
 
-    // Password prompt for apps that ask for administrator rights (polkit agent, windows/PolkitDialog,
+    // Password prompt for apps that ask for administrator rights (polkit agent, windows/polkit/PolkitDialog,
     // services/PolkitState); hyprpolkitagent takes over while the shell is not running
     PolkitDialog {}
 

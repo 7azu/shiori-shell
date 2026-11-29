@@ -1,13 +1,30 @@
 #!/bin/bash
-# SSH_ASKPASS program: asks for the SSH key's passphrase in a pinentry-qt window
-# (same window as for gpg). ssh-add calls it with the prompt text as $1 and reads the
-# passphrase from stdout. Cancel -> exit 1, then the key stays locked.
+# SSH_ASKPASS program: ssh, ssh-add and git call it with the prompt text as $1 and read the
+# answer from stdout. Cancel -> exit 1, then the key stays locked.
+# First it asks in the shell's password dialog (quickshell/scripts/askpass.py ->
+# services/AskpassState); without the shell (or with the dialog switched off) in a pinentry-qt
+# window (same window as for gpg).
 # If SSH_ASKPASS_RESULT is set (ssh-unlock.sh), it contains "cancelled" afterwards (cancelled by the user)
 # or "failed" (the window did not open) -> ssh-unlock.sh only tries again in the second case.
 # pinentry errors go to $XDG_RUNTIME_DIR/ssh-unlock.log.
 
 LOG="${XDG_RUNTIME_DIR:-/tmp}/ssh-unlock.log"
 result() { [ -n "$SSH_ASKPASS_RESULT" ] && echo "$1" > "$SSH_ASKPASS_RESULT"; }
+
+# The shell's dialog: 0 = answered, 1 = cancelled, 2 = not reachable (-> pinentry below)
+ASKPASS_PY="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/scripts/askpass.py"
+if [ -f "$ASKPASS_PY" ]; then
+    answer=$(python3 -I "$ASKPASS_PY" "$1")
+    rc=$?
+    if [ $rc -eq 0 ]; then
+        result ok
+        printf '%s\n' "$answer"
+        exit 0
+    elif [ $rc -eq 1 ]; then
+        result cancelled
+        exit 1
+    fi
+fi
 
 desc="${1:-Passphrase for the SSH key}"
 # Assuan protocol: %, CR and LF in the text must be percent-encoded

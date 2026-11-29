@@ -5,7 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Polkit
 
 // Password prompt of the shell (polkit agent): when an app asks for administrator rights (pkexec,
-// GParted, mounting a disk ...), windows/PolkitDialog shows the question in the look of the shell
+// GParted, mounting a disk ...), windows/polkit/PolkitDialog shows the question in the look of the shell
 // instead of hyprpolkitagent's own window.
 //
 // Only one agent can answer in a session, so the shell first hands hyprpolkitagent over to a small
@@ -32,6 +32,52 @@ Singleton {
     property int failures: 0
     property bool succeeded: false
     property int registerTries: 0
+
+    // ---- What the dialog reads (same names as in AskpassState, the dialog shows either) ----
+    readonly property string mode: "password"
+    readonly property string title: "Authentication required"
+    readonly property string successTitle: "Unlocked"
+    readonly property string allowLabel: "Unlock"
+    readonly property string cancelLabel: "Cancel"
+    // The texts keep their last values when the request ends (flow -> null), so the card does not lose
+    // its message (and height) during the confirmation and while it closes
+    property string message: ""
+    property string inputPrompt: "Password"
+    property bool echo: false
+    // Name of the account whose password is asked (usually your own)
+    property string who: ""
+    readonly property string footnote: who !== "" ? "AS " + who.toUpperCase() : ""
+    readonly property string errorMessage: flow && flow.supplementaryIsError && flow.supplementaryMessage ? String(flow.supplementaryMessage) : ""
+
+    Binding on message {
+        when: root.flow !== null
+        value: String(root.flow ? root.flow.message || "" : "")
+        restoreMode: Binding.RestoreNone
+    }
+
+    Binding on inputPrompt {
+        when: root.flow !== null
+        value: {
+            const p = root.flow ? String(root.flow.inputPrompt || "").trim().replace(/:$/, "") : "";
+            return p !== "" ? p : "Password";
+        }
+        restoreMode: Binding.RestoreNone
+    }
+
+    Binding on echo {
+        when: root.flow !== null
+        value: !!root.flow && root.flow.responseVisible
+        restoreMode: Binding.RestoreNone
+    }
+
+    Binding on who {
+        when: root.flow !== null
+        value: {
+            const id = root.flow ? root.flow.selectedIdentity : null;
+            return id ? String(id.displayName || id.name || "") : "";
+        }
+        restoreMode: Binding.RestoreNone
+    }
 
     function submit(text) {
         if (!flow || checking || !flow.isResponseRequired)

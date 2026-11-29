@@ -83,7 +83,8 @@ Change the wallpaper, and the bar, terminals, editor, GTK and Qt apps and a few 
 - Screenshot editor and video editor (trim, crop, compress with HandBrake)
 - Encrypted folders (gocryptfs) that unlock with a password in the file browser and yazi
 - Calculator, volume and brightness popups, notification toasts
-- A password dialog in the look of the shell when an app asks for administrator rights (polkit)
+- A password dialog in the look of the shell when an app asks for administrator rights (polkit), and for
+  the passphrase of your SSH key (`SSH_ASKPASS`, also for ssh/git in a terminal)
 - A settings window for all of it (`Super + ,` or the gear in the bar): bar and features, window gaps,
   borders, blur and animation speed, monitors, shortcuts, what happens while you are away, and more
 - Audio visualizer on the desktop
@@ -248,7 +249,8 @@ window has a switch beside each. Videos, games, calls and Keep awake hold them b
 
 **`polkit`**: `"ownDialog": false` leaves the password prompt (when an app asks for administrator rights)
 to hyprpolkitagent. With `true` (default) the shell asks itself; while the shell is not running,
-hyprpolkitagent takes over by itself.
+hyprpolkitagent takes over by itself. The same switch covers SSH: `hypr/scripts/ssh-askpass` asks in the
+shell's dialog, and in a pinentry-qt window when the shell is not running or the switch is off.
 
 **`weather`**: the weather in the calendar. `"place"` is a town or city (`"Tokyo"`); empty uses the main
 city of your time zone. `"unit"` is `"c"` or `"f"`, `"enabled": false` hides it. The forecast comes from
