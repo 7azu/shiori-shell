@@ -16,17 +16,35 @@
 
 here=$(dirname "$(readlink -f "$0")")
 monitors=$(hyprctl monitors -j) || exit 0
-[ "$(jq length <<<"$monitors")" -lt 2 ] && exit 0
 
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell-local/screens.json
 target=$(jq -r '.barScreen // empty' "$conf" 2>/dev/null)
-if [ -z "$target" ] || ! jq -e --arg n "$target" 'any(.[]; .name == $n)' <<<"$monitors" >/dev/null; then
+has() { jq -e --arg n "$1" 'any(.[]; .name == $n)' <<<"$monitors" >/dev/null; }
+
+# Right after the session starts the bar monitor can be missing for a few seconds: a DisplayPort monitor
+# that switches to a much faster mode (60 -> 240 Hz) drops its link and comes back (in Hyprland's log:
+# "Connector DP-2 disconnected" right after the first "Modesetting"). Deciding without it picked another
+# target and left the bar monitor last, so wait for it, but only in the first seconds of the session:
+# a monitor that is really unplugged must not hold every later restart of the shell back.
+if [ -n "$target" ] && ! has "$target"; then
+    age=$(ps -o etimes= -p "$(pgrep -xo Hyprland)" 2>/dev/null | tr -d ' ')
+    if [ "${age:-99}" -lt 20 ]; then
+        for _ in $(seq 80); do
+            sleep 0.1
+            monitors=$(hyprctl monitors -j) || exit 0
+            has "$target" && break
+        done
+    fi
+fi
+[ "$(jq length <<<"$monitors")" -lt 2 ] && exit 0
+if [ -z "$target" ] || ! has "$target"; then
     target=$(jq -r 'max_by(.refreshRate).name' <<<"$monitors")
 fi
 
+# Stops at the answer instead of waiting for the probe to end
 first() {
     XDG_STATE_HOME=${XDG_RUNTIME_DIR:-/tmp}/qs-screen-probe timeout 10 qs -p "$here/screen-order.qml" --no-color 2>&1 \
-        | sed -n 's/.*FIRST_SCREEN \([^ ]*\).*/\1/p' | head -1
+        | sed -n '/FIRST_SCREEN/{s/.*FIRST_SCREEN \([^ ]*\).*/\1/p;q}'
 }
 
 now=$(first)
