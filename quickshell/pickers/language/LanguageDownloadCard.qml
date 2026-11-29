@@ -26,7 +26,7 @@ Item {
 
         x: 12
         y: 4
-        text: dlCard.failed ? "DOWNLOAD FAILED" : LanguageDownloadState.isPreparingSubs ? "PREPARING SUBTITLES" : dlCard.converting ? "CONVERTING" : (LanguageDownloadState.downloadMode === "video" ? "DOWNLOADING VIDEO" : "DOWNLOADING") + (dlCard.waiting ? "" : "  ·  " + Math.round(dlCard.dlValue * 100) + " %")
+        text: dlCard.failed ? "DOWNLOAD FAILED" : LanguageDownloadState.isPreparingSubs ? "PREPARING SUBTITLES" : dlCard.converting ? "CONVERTING" : "DOWNLOADING VIDEO" + (dlCard.waiting ? "" : "  ·  " + Math.round(dlCard.dlValue * 100) + " %")
         color: dlCard.tone
         font.family: Theme.fontUi
         font.pixelSize: Theme.sizeMicro

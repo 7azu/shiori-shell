@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 pragma Singleton
 
-// Language tool: the languages, the library of the chosen one, playback (video player, mpv for old mp3),
+// Language tool: the languages, the library of the chosen one, playback (video player),
 // listening time and the remembered settings. Subtitles: LanguageSubtitleState; YouTube search and
 // downloads: LanguageDownloadState.
 Singleton {
@@ -63,7 +63,6 @@ Singleton {
     // remember folder + language of the playing file separately (paths, subtitles, listening time)
     property string playDir: downloadDir
     property string playLanguage: language
-    readonly property string ipcSocket: "/tmp/mpv_japanese.sock"
     readonly property string prefsFile: Quickshell.stateDir + "/japanese-audio-prefs.json"
     // The picker is a normal entry in the PickerManager (before it had its own state with special cases
     // in the PickerWindow)
@@ -73,8 +72,6 @@ Singleton {
     property var library: []
     property var stats: ({
     })
-    property bool restarting: false
-    property int startPollTries: 0
     // ── Video + subtitles ──
     // Morph picker <-> player: last position of the language panel (window coordinates of the monitor),
     // reported by the picker. The player grows out of it and shrinks back into it when going back.
@@ -84,7 +81,7 @@ Singleton {
     // Progress of the player morph (0 = panel, 1 = player), reported by the player; the picker fades
     // its panel content out with it (0-0.12) and the panel away completely as soon as the card covers it
     property real videoMorph: 0
-    // windows/LanguageVideoPlayer.qml plays videos (QtMultimedia, like the video tool), mp3 still mpv.
+    // windows/LanguageVideoPlayer.qml plays videos (QtMultimedia, like the video tool).
     // The state sends commands via videoCommand, the player reports position/pause back.
     property bool videoLoaded: false
     // Volume of the video player (0..1, perceived; remembered in prefsFile)
@@ -107,9 +104,8 @@ Singleton {
     })
     // Word clicked -> paused; it continues when the explanation is closed
     property bool resumeAfterLookup: false
-    readonly property bool mpvRunning: mpvProc.running
     readonly property bool currentIsVideo: isVideo(currentFile)
-    readonly property bool mediaActive: currentIsVideo ? videoLoaded : mpvProc.running
+    readonly property bool mediaActive: currentIsVideo && videoLoaded
     readonly property bool watching: currentIsVideo && videoLoaded && videoOpen
     property real currentPosition: 0
     property real currentDuration: 0
@@ -229,7 +225,6 @@ Singleton {
 
     function savePrefs() {
         prefsWriteProc.command = ["bash", "-c", 'mkdir -p "$(dirname "$1")" && printf "%s" "$2" > "$1"', "_", root.prefsFile, JSON.stringify({
-            "downloadMode": LanguageDownloadState.downloadMode,
             "language": root.language,
             "subsShown": LanguageSubtitleState.subsShown,
             "videoVolume": root.videoVolume,
@@ -286,8 +281,6 @@ Singleton {
         if (isPlaying)
             commitListenTime();
 
-        killMpvProc.running = false;
-        killMpvProc.running = true;
         currentFile = file;
         playDir = downloadDir;
         playLanguage = language;
@@ -315,23 +308,15 @@ Singleton {
     }
 
     function setPaused(on) {
-        if (currentIsVideo && videoLoaded) {
+        if (currentIsVideo && videoLoaded)
             videoCommand("pause", on);
-            return ;
-        }
-        sendIpc(JSON.stringify({
-            "command": ["set_property", "pause", on]
-        }));
+
     }
 
     function seekTo(seconds) {
-        if (currentIsVideo && videoLoaded) {
+        if (currentIsVideo && videoLoaded)
             videoCommand("seek", Math.max(0, seconds));
-            return ;
-        }
-        sendIpc(JSON.stringify({
-            "command": ["seek", Math.max(0, seconds), "absolute"]
-        }));
+
     }
 
     // Word clicked: pause and remember whether it should continue afterwards
@@ -347,20 +332,6 @@ Singleton {
             setPaused(false);
 
         resumeAfterLookup = false;
-    }
-
-    function onMpvEvent(line) {
-        let ev;
-        try {
-            ev = JSON.parse(line);
-        } catch (e) {
-            return ;
-        }
-        if (ev.event !== "property-change")
-            return ;
-
-        if (ev.name === "pause" && ev.data !== undefined && !currentIsVideo)
-            isPlaying = !ev.data;
     }
 
     function close() {
@@ -387,83 +358,30 @@ Singleton {
         statsReadProc.running = true;
     }
 
-    // ── IPC ──
-    function sendIpc(jsonStr) {
-        const py = "import socket,sys\n" + "try:\n" + "  s=socket.socket(socket.AF_UNIX)\n" + "  s.connect('" + ipcSocket + "')\n" + "  s.sendall(sys.argv[1].encode()+b'\\n')\n" + "  s.close()\n" + "except: sys.exit(1)";
-        ipcProc.command = ["python3", "-c", py, jsonStr];
-        ipcProc.running = false;
-        ipcProc.running = true;
-    }
-
     // ── Playback ──
+    // Play button: only the audio in the background (watching = watchVideo)
     function play(file) {
-        // Video via the play button: only the audio in the background (watching = watchVideo)
-        if (isVideo(file)) {
-            if (currentFile === file && videoLoaded)
-                videoCommand("toggle", null);
-            else
-                startVideo(file);
+        if (!isVideo(file))
             return ;
-        }
-        // mp3: pause a video that may be playing and close the window
-        if (videoLoaded) {
-            rememberPosition();
-            videoCommand("stop", null);
-            videoLoaded = false;
-            videoOpen = false;
-        }
-        if (currentFile === file && mpvProc.running) {
-            sendIpc('{"command": ["cycle", "pause"]}');
-            isPlaying = !isPlaying;
-            pollVerifier.restart();
-            return ;
-        }
-        // Credit the running listening time to the previous language before playLanguage changes
-        if (isPlaying)
-            commitListenTime();
 
-        currentFile = file;
-        playDir = downloadDir;
-        playLanguage = language;
-        isPlaying = true;
-        currentPosition = 0;
-        currentDuration = 0;
-        restarting = true;
-        killMpvProc.running = false;
-        killMpvProc.running = true;
-        startMpvTimer.restart();
-    }
-
-    function pollPosition() {
-        const py = 'import socket, json\n' + 'try:\n' + '    s = socket.socket(socket.AF_UNIX)\n' + '    s.settimeout(0.3)\n' + '    s.connect("' + ipcSocket + '")\n' + '    def cmd(c):\n' + '        s.sendall((json.dumps({"command": c}) + "\\n").encode())\n' + '        buf = b""\n' + '        while b"\\n" not in buf:\n' + '            chunk = s.recv(4096)\n' + '            if not chunk: break\n' + '            buf += chunk\n' + '        for line in buf.split(b"\\n"):\n' + '            if line:\n' + '                try:\n' + '                    d = json.loads(line)\n' + '                    if "data" in d and "error" in d: return d["data"]\n' + '                except: pass\n' + '        return None\n' + '    pos = cmd(["get_property", "time-pos"])\n' + '    dur = cmd(["get_property", "duration"])\n' + '    pause = cmd(["get_property", "pause"])\n' + '    print(json.dumps({"pos": pos, "dur": dur, "pause": pause}))\n' + '    s.close()\n' + 'except Exception as e:\n' + '    print(json.dumps({"error": str(e)}))\n';
-        posPollProc.command = ["python3", "-c", py];
-        posPollProc.running = false;
-        posPollProc.running = true;
+        if (currentFile === file && videoLoaded)
+            videoCommand("toggle", null);
+        else
+            startVideo(file);
     }
 
     function seekToFraction(fraction) {
         if (currentDuration <= 0)
             return ;
 
-        const seconds = Math.max(0, Math.min(currentDuration, fraction * currentDuration));
-        if (currentIsVideo && videoLoaded) {
-            seekTo(seconds);
-            return ;
-        }
-        sendIpc('{"command": ["seek", ' + seconds.toFixed(2) + ', "absolute"]}');
-        currentPosition = seconds;
+        seekTo(Math.max(0, Math.min(currentDuration, fraction * currentDuration)));
     }
 
     function seekRelative(delta) {
         if (currentFile === "" || currentDuration <= 0)
             return ;
 
-        if (currentIsVideo && videoLoaded) {
-            seekTo(Math.min(currentDuration, currentPosition + delta));
-            return ;
-        }
-        sendIpc('{"command": ["seek", ' + delta + ', "relative"]}');
-        currentPosition = Math.max(0, Math.min(currentDuration, currentPosition + delta));
+        seekTo(Math.min(currentDuration, currentPosition + delta));
     }
 
     // Listening time counts for the language of the playing file (even if another one has been chosen
@@ -691,54 +609,6 @@ Singleton {
 
     }
 
-    Process {
-        id: ipcProc
-    }
-
-    Process {
-        id: killMpvProc
-
-        command: ["bash", "-c", "pkill -f 'mpv.*mpv_japanese.sock' 2>/dev/null || true"]
-    }
-
-    Timer {
-        id: startMpvTimer
-
-        interval: 150
-        onTriggered: {
-            // Only mp3 (videos are played by the Quickshell player)
-            const script = "M=''; " + "if [ -f /usr/lib/mpv-mpris/mpris.so ]; then M='--script=/usr/lib/mpv-mpris/mpris.so'; " + "elif [ -f /usr/share/mpv/scripts/mpris.so ]; then M='--script=/usr/share/mpv/scripts/mpris.so'; fi; " + "exec mpv --no-video --quiet $M " + "--input-ipc-server=" + ipcSocket + " " + "--force-window=no --terminal=no -- \"$1\"";
-            mpvProc.command = ["bash", "-c", script, "qs-mpv", root.playDir + "/" + currentFile];
-            mpvSocket.connected = false;
-
-            mpvProc.running = false;
-            mpvProc.running = true;
-            root.startPollTries = 0;
-            startPoll.restart();
-            restartGuard.restart();
-        }
-    }
-
-    Process {
-        id: mpvProc
-
-        onRunningChanged: {
-            if (running) {
-                root.restarting = false;
-                return ;
-            }
-            // The video takes over (play() ends mpv): do not reset its state
-            if (root.restarting || root.currentIsVideo)
-                return ;
-
-            root.isPlaying = false;
-            root.currentPosition = 0;
-            root.currentDuration = 0;
-            root.resumeAfterLookup = false;
-            mpvSocket.connected = false;
-        }
-    }
-
     // The handoff only applies to this one opening (picker intro and opening hop in the PickerWindow read it)
     // Remember the position when pausing and every 15 s during playback
     onIsPlayingChanged: {
@@ -774,27 +644,6 @@ Singleton {
         target: PickerManager
     }
 
-    // Permanent connection to mpv: reports pause/resume right away (e.g. via media key/MPRIS)
-    Socket {
-        id: mpvSocket
-
-        path: root.ipcSocket
-        onConnectedChanged: {
-            if (!connected)
-                return ;
-
-            write('{"command": ["observe_property", 3, "pause"]}\n');
-            flush();
-        }
-
-        parser: SplitParser {
-            onRead: (line) => {
-                return root.onMpvEvent(line);
-            }
-        }
-
-    }
-
     Process {
         id: prefsWriteProc
     }
@@ -809,7 +658,7 @@ Singleton {
             onStreamFinished: {
                 try {
                     const p = JSON.parse(text);
-                    // downloadMode from old prefs is ignored: it always downloads as video
+                    // downloadMode from old prefs is ignored: downloads are always videos
 
                     if (typeof p.language === "string" && p.language !== "") {
                         root.language = p.language;
@@ -828,72 +677,6 @@ Singleton {
 
                     if (typeof p.videoVolume === "number")
                         root.videoVolume = Math.max(0, Math.min(1, p.videoVolume));
-
-                } catch (e) {
-                }
-            }
-        }
-
-    }
-
-    Timer {
-        id: startPoll
-
-        interval: 300
-        repeat: true
-        onTriggered: {
-            root.startPollTries++;
-            // Event connection for subtitles/pause as soon as mpv has its socket open
-            if (!mpvSocket.connected)
-                mpvSocket.connected = true;
-
-            if ((root.currentDuration > 0 && mpvSocket.connected) || root.startPollTries > 20) {
-                stop();
-                return ;
-            }
-            root.pollPosition();
-        }
-    }
-
-    Timer {
-        id: restartGuard
-
-        interval: 3000
-        onTriggered: root.restarting = false
-    }
-
-    Timer {
-        interval: root.isPlaying ? 1000 : 2000
-        running: root.currentFile !== "" && mpvProc.running
-        repeat: true
-        onTriggered: root.pollPosition()
-    }
-
-    Timer {
-        id: pollVerifier
-
-        interval: 300
-        onTriggered: root.pollPosition()
-    }
-
-    Process {
-        id: posPollProc
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const d = JSON.parse(text.trim());
-                    if (d.error)
-                        return ;
-
-                    if (d.pos !== null && d.pos !== undefined)
-                        root.currentPosition = d.pos;
-
-                    if (d.dur !== null && d.dur !== undefined && d.dur > 0)
-                        root.currentDuration = d.dur;
-
-                    if (d.pause !== null && d.pause !== undefined)
-                        root.isPlaying = !d.pause;
 
                 } catch (e) {
                 }

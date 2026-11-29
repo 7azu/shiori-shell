@@ -364,6 +364,9 @@ Singleton {
     // Spaces become {gap:true}. Kana/punctuation one by one, so Flow can break anywhere;
     // Latin words (names) stay in one piece.
     function tokens(ja, si) {
+        // Bindings of the reader can ask for a sentence that is just gone (chapter switch): treat a
+        // missing text as empty instead of throwing (like plainText/kanaText)
+        ja = String(ja || "");
         const out = [];
         const re = /\{([^|}]+)\|([^}]+)\}/g;
         let last = 0;
@@ -443,12 +446,16 @@ Singleton {
         if (!ch)
             return [];
 
+        // Skip empty entries (half-built chapter) instead of throwing on sn.ja
         if (ch.paras) {
             const out = [];
-            for (const para of ch.paras) for (const sn of para) out.push(sn.ja)
+            for (const para of ch.paras) for (const sn of (para || [])) if (sn && sn.ja)
+                out.push(sn.ja)
             return out;
         }
-        return (ch.sentences || []).map((sn) => {
+        return (ch.sentences || []).filter((sn) => {
+            return sn && sn.ja;
+        }).map((sn) => {
             return sn.ja;
         });
     }

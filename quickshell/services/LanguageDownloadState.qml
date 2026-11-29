@@ -28,19 +28,10 @@ Singleton {
     property bool hasMoreResults: false
     // Cancelled search: ignore lines of the old yt-dlp process still in the buffer
     property bool searchCancelled: false
-    // Download as audio (mp3) or video (mp4 + subtitles); remembered in LanguageAudioState.prefsFile
-    // Now only videos (listening in the background works with them too); "audio" only stays readable for
-    // old prefs, but is no longer set
-    property string downloadMode: "video"
     property bool isPreparingSubs: false
     property string downloadedFile: ""
 
     signal downloadCompleted()
-
-    function setDownloadMode(mode) {
-        downloadMode = mode;
-        LanguageAudioState.savePrefs();
-    }
 
     // ── Search ──
     function searchVideos(query) {
@@ -114,7 +105,7 @@ Singleton {
         downloadLanguage = LanguageAudioState.language;
         // Video: mp4 (max. 1080p, H.264 for easy playback) + subtitles (real and
         // automatic; jp_subs.py decides which one is taken) into .subs/
-        const format = root.downloadMode === "video" ? "-f \"bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b\" --merge-output-format mp4 " + (LanguageAudioState.languageCode !== "" ? "--ignore-errors --write-subs --write-auto-subs --sub-langs \"" + root.subLangs(LanguageAudioState.languageCode) + "\" --sub-format vtt " + "-o \"subtitle:$1/.subs/%(title)s.%(ext)s\" " : "") : "-x --audio-format mp3 ";
+        const format = "-f \"bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b\" --merge-output-format mp4 " + (LanguageAudioState.languageCode !== "" ? "--ignore-errors --write-subs --write-auto-subs --sub-langs \"" + root.subLangs(LanguageAudioState.languageCode) + "\" --sub-format vtt " + "-o \"subtitle:$1/.subs/%(title)s.%(ext)s\" " : "");
         // Extend PATH, use the Zen cookies, first with both clients (see root.ytClients)
         const client = downloadDefaultClient ? "" : "--extractor-args \"" + root.ytClients + "\" ";
         const cmd = "export PATH=\"$PATH:$HOME/.cargo/bin:$HOME/.deno/bin:$HOME/.local/bin:/usr/local/bin\"; " + root.cookieArgs + "mkdir -p \"$1\" && exec yt-dlp --newline --no-colors --no-playlist --playlist-items 1 " + format + "\"${cookies[@]}\" " + client + "--write-thumbnail --convert-thumbnails jpg -o \"thumbnail:$1/.thumbs/%(title)s.%(ext)s\" " + "-o \"$1/%(title)s.%(ext)s\" -- \"$2\" 2>&1";
@@ -282,7 +273,7 @@ Singleton {
 
                 // Remember the finished mp4 (merged, single part or already there) -> subtitles
                 const mp4 = data.match(/\[Merger\] Merging formats into "(.+\.mp4)"/) || data.match(/\[download\]\s+Destination:\s+(.+\.mp4)$/) || data.match(/\[download\]\s+(.+\.mp4) has already been downloaded/);
-                if (mp4 && root.downloadMode === "video" && !/\.f\d+\.mp4$/.test(mp4[1]))
+                if (mp4 && !/\.f\d+\.mp4$/.test(mp4[1]))
                     root.downloadedFile = mp4[1].trim();
 
                 const dm = data.match(/\[download\]\s+Destination:\s+(.+)/);

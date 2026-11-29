@@ -309,11 +309,8 @@ Item {
             if (f === undefined)
                 return false;
 
-            // Enter like a click on the row: watch videos, play audio
-            if (LanguageAudioState.isVideo(f))
-                LanguageAudioState.watchVideo(f);
-            else
-                LanguageAudioState.play(f);
+            // Enter like a click on the row: watch the video
+            LanguageAudioState.watchVideo(f);
             return true;
         }
         if (kbList === "youtube") {
