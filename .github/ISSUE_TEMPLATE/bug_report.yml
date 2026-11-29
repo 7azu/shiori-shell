@@ -1,0 +1,82 @@
+name: Bug report
+description: Something in the shell, the installer or the dotfiles does not work
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The more of this you fill in, the faster it can be fixed.
+        Please remove passwords, tokens and other private things from logs before you paste them.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Where does the problem happen?
+      options:
+        - Installer (install.sh)
+        - Bar, dropdowns or tray
+        - App launcher
+        - Wallpaper picker or colors
+        - Music picker
+        - Clipboard, trash, Wi-Fi, Bluetooth or VPN picker
+        - Language learning tool
+        - Notifications
+        - Lock screen, power menu or idle
+        - Settings window
+        - Password dialog (polkit, SSH)
+        - Screenshot or video editor
+        - Dotfiles (Hyprland, kitty, Neovim, tmux, yazi …)
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Press Super + W
+        2. Pick a GIF wallpaper
+        3. …
+    validations:
+      required: true
+
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `hyprctl version | head -1` and `qs --version`
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: check
+    attributes:
+      label: Installer check
+      description: Output of `./install.sh --check` in the repo folder (it changes nothing)
+      render: text
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Quickshell log
+      description: |
+        The last lines of the shell's log, right after the problem happened:
+        `qs log --tail 200 | sed 's/\x1b\[[0-9;]*m//g'`
+      render: text
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
+      description: Screenshots, a short clip, your monitor setup, other distro than Arch …

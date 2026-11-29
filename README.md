@@ -392,6 +392,17 @@ It undoes what the installer set up:
 The shell's caches and your settings in `~/.config/shiori-shell` are only deleted if you say so. Packages
 stay installed (it shows how to remove them). Delete the repo afterwards.
 
+## Bugs and ideas
+
+Found a bug or have an idea? [Open an issue](https://github.com/7azu/shiori-shell/issues/new/choose):
+the forms ask for what helps the most. For a bug that is
+
+- the output of `hyprctl version | head -1` and `qs --version`
+- the output of `./install.sh --check` (it changes nothing)
+- the last lines of the shell's log, right after the problem: `qs log --tail 200`
+
+Pull requests are welcome too. For something bigger, open an issue first so we can talk about it.
+
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). Fonts, flags and some templates come from other projects and keep
