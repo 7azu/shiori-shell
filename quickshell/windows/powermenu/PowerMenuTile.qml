@@ -10,7 +10,8 @@ Item {
     required property var menu
     required property var modelData
     required property int index
-    readonly property bool isCurrent: menu.currentIndex === index
+    // During the opening every tile arrives unselected; the selection lights up after (menu.selectionOn)
+    readonly property bool isCurrent: menu.selectionOn && menu.currentIndex === index
     readonly property bool isArmed: menu.armedIndex === index
     // Warning color for the countdown, otherwise accent
     readonly property color tone: isArmed ? WalColors.color1 : WalColors.color4
@@ -18,7 +19,7 @@ Item {
     property real enter: 1
     property real reveal: 1
     // Middle tiles first, outer ones after (symmetric from the middle outward)
-    readonly property int delay: 40 + Math.abs(index - (menu.actions.length - 1) / 2) * 110
+    readonly property int delay: 30 + Math.abs(index - (menu.actions.length - 1) / 2) * 80
 
     function hoverSelect() {
         if (menu.armedIndex < 0 && !menu.intro.running && menu.currentIndex !== index)
@@ -65,7 +66,7 @@ Item {
         id: exitAnim
 
         PauseAnimation {
-            duration: Math.max(0, (205 - btn.delay) * 0.5)
+            duration: Math.max(0, (150 - btn.delay) * 0.7)
         }
 
         NumberAnimation {
@@ -91,21 +92,22 @@ Item {
                 target: btn
                 property: "enter"
                 to: 1
-                duration: 560
+                duration: 520
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: [0.16, 1, 0.3, 1, 1, 1]
             }
 
+            // Icon and name follow closely: a longer wait showed empty boxes for a few frames
             SequentialAnimation {
                 PauseAnimation {
-                    duration: 160
+                    duration: 70
                 }
 
                 NumberAnimation {
                     target: btn
                     property: "reveal"
                     to: 1
-                    duration: 420
+                    duration: 380
                     easing.type: Easing.OutCubic
                 }
 
@@ -219,8 +221,9 @@ Item {
 
     Behavior on scale {
         NumberAnimation {
-            duration: 200
-            easing.type: Easing.OutCubic
+            duration: 260
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.anim.curves.outQuint
         }
 
     }

@@ -42,7 +42,8 @@ Item {
 
         readonly property real baseWidth: menu.cardW - 40
         property real squish: 1
-        // Opening: grows out of the middle when the tiles have arrived
+        // Opening: drawn out of the middle as the selection lights up (PowerMenu intro). While it is
+        // still short it also fades in and rises the last pixels to its place, so it never shows as a dot.
         property real grow: 1
         // Left edge of the current tile. Only it glides when switching; the centering depends on
         // the width and must not be animated, otherwise the line lags behind while growing/shrinking
@@ -55,8 +56,9 @@ Item {
         height: 2
         radius: 1
         color: menu.armedIndex >= 0 ? WalColors.color1 : WalColors.color4
+        opacity: Math.min(1, grow * 3)
         anchors.top: cardRow.bottom
-        anchors.topMargin: 16
+        anchors.topMargin: 16 + Math.max(0, 1 - grow) * 5
         x: slotX + (menu.cardW - width) / 2
 
         SequentialAnimation {

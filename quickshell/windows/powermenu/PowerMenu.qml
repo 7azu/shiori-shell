@@ -33,6 +33,11 @@ PanelWindow {
     property bool closing: false
     readonly property int outroDuration: 220
     property int currentIndex: 0
+    // Opening: the tiles arrive all alike, then the selection lights up (frame, size, underline) as one
+    // gesture. Before, the selected tile came in last and as an empty frame, and the underline followed
+    // half a second later as a dot.
+    property bool selectionOn: true
+    readonly property int selectionDelay: 300
     // Countdown: which action is "armed" (-1 = none) and how far the ring is (0..1)
     property int armedIndex: -1
     property real armProgress: 0
@@ -140,6 +145,7 @@ PanelWindow {
         lockBg.opacity = 0;
         lockFg.enter = 0;
         locking = false;
+        selectionOn = true;
         intro.stop();
         outro.stop();
         hideTimer.stop();
@@ -242,6 +248,7 @@ PanelWindow {
             squishAnim.stop();
             selectionBar.squish = 1;
             selectionBar.grow = 0;
+            selectionOn = false;
             intro.restart();
         }
     }
@@ -541,12 +548,14 @@ PanelWindow {
     ParallelAnimation {
         id: outroObj
 
+        // Locking: gone before the lock screen's own clock falls in (lockFgDelay). With the slow start of
+        // the normal closing both clocks stood on top of each other for a few frames.
         NumberAnimation {
             target: clock
             property: "slide"
             to: 24
-            duration: 200
-            easing.type: Easing.InCubic
+            duration: powerMenu.locking ? 100 : 200
+            easing.type: powerMenu.locking ? Easing.OutQuad : Easing.InCubic
         }
 
         NumberAnimation {
@@ -559,10 +568,17 @@ PanelWindow {
 
     }
 
-    // Opening: the background fades in, the clock glides down, the tiles rise from the middle outward,
-    // last the underline grows
+    // Opening: the background fades in, the clock glides down, the tiles rise from the middle outward.
+    // While the last ones settle the selection lights up and its underline is drawn from the middle.
     ParallelAnimation {
         id: introObj
+
+        // Interrupted (closed or locked right away): the selection must not stay hidden
+        onRunningChanged: {
+            if (!running)
+                powerMenu.selectionOn = true;
+
+        }
 
         NumberAnimation {
             target: backdrop
@@ -593,16 +609,22 @@ PanelWindow {
 
         SequentialAnimation {
             PauseAnimation {
-                duration: 520
+                duration: powerMenu.selectionDelay
             }
 
+            ScriptAction {
+                script: powerMenu.selectionOn = true
+            }
+
+            // A touch past its width and back (the curve overshoots by a few percent): drawn, not grown
             NumberAnimation {
                 target: selectionBar
                 property: "grow"
                 from: 0
                 to: 1
-                duration: 380
-                easing.type: Easing.OutCubic
+                duration: 440
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.anim.curves.expressiveDefaultSpatial
             }
 
         }
