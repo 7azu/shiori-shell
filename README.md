@@ -124,7 +124,10 @@ You enter your sudo password once at the start. Then the installer:
    `~/.config-backup-shiori-<date>` first.
 3. **Sets up the rest**: the lock screen (`/etc/pam.d/quickshell-lock`), Bluetooth, the tmux plugins, the
    starship prompt and fastfetch in `~/.bashrc` / `~/.zshrc`, and the start of Hyprland after logging in on
-   tty1 when you have no login screen.
+   tty1 when you have no login screen. With Arch's default PAM rules a cancelled password dialog counts as
+   a failed login (three lock the account for 10 minutes), so it also writes `/etc/pam.d/polkit-1`: your
+   `system-auth` with only wrong passwords counted. On a fresh install this happens by itself; on a machine
+   that already had the shell, or that has its own polkit rules, it asks first.
 4. **Asks for two extras**: [Zen Browser](#zen-browser) in the wallpaper colors and the
    [VPN killswitch](#vpn-killswitch) (off by default).
 
@@ -387,7 +390,8 @@ It undoes what the installer set up:
 
 - removes the links in `~/.config` and moves your old configs back from `~/.config-backup-shiori-<date>`
 - takes its lines out of your shell startup files (prompt, fastfetch, Hyprland autostart)
-- removes `/etc/pam.d/quickshell-lock` and, if installed, the VPN killswitch and zen-live
+- removes `/etc/pam.d/quickshell-lock`, its `/etc/pam.d/polkit-1` (your own one comes back if there was
+  one) and, if installed, the VPN killswitch and zen-live
 
 The shell's caches and your settings in `~/.config/shiori-shell` are only deleted if you say so. Packages
 stay installed (it shows how to remove them). Delete the repo afterwards.

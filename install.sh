@@ -7,7 +7,7 @@
 #
 # Options:
 #   --check          report missing programs, links and files, then exit
-#   --uninstall      remove the links, restore the old configs, remove the lock screen file
+#   --uninstall      remove the links, restore the old configs, remove the lock screen and polkit files
 #                    (and the killswitch); caches, your settings and packages only on request
 #   --no-packages    skip all package installation (only link configs and set up files)
 #   --dry-run        print what would be done without doing it
@@ -16,7 +16,8 @@
 #   -h, --help       show this help
 #
 # Everything the shell uses is installed without asking (parts you do not use can be switched off in
-# the shell: settings window, page "Bar & Features"). Only asked: Zen Browser and the VPN killswitch.
+# the shell: settings window, page "Bar & Features"). Only asked: Zen Browser and the VPN killswitch, and
+# on a machine that already had the shell (or own polkit rules) the polkit rules for password dialogs.
 # Packages are installed together with a full system update (pacman -Syu), as Arch expects.
 # Safe to run again: packages use --needed, links that already point here are kept,
 # and anything that has to be replaced in ~/.config is moved to a backup folder first.
@@ -635,6 +636,86 @@ setup_lock() {
     ok "$pam"
 }
 
+# Polkit (password dialogs for administrator rights) checks the password through PAM like the login prompt.
+# With pam_faillock in system-auth (Arch's default) a cancelled dialog counted as a failed login, and three
+# cancels locked the account for 10 minutes, sudo and the lock screen included. An own polkit-1 fixes that:
+# the auth lines of system-auth with one change, only a wrong password goes on to "pam_faillock authfail".
+POLKIT_PAM=/etc/pam.d/polkit-1
+POLKIT_PAM_MARK="auth_err=bad maxtries=bad user_unknown=bad default=die"
+
+# The new polkit-1 on stdout. Returns 2 = not needed (no pam_faillock), 1 = system-auth looks different
+# than expected (then nothing is guessed)
+polkit_pam_content() {
+    local src=/etc/pam.d/system-auth line found=0 out=()
+    local re='^(auth[[:space:]]+)\[success=([0-9]+)[[:space:]]+default=bad\]([[:space:]]+pam_unix\.so.*)$'
+    [ -r "$src" ] || return 1
+    grep -Eq '^-?auth[[:space:]].*pam_faillock\.so.*authfail' "$src" || return 2
+    while IFS= read -r line; do
+        case "$line" in
+            auth*|-auth*) ;;
+            *) continue ;;
+        esac
+        if [[ "$line" =~ $re ]]; then
+            line="${BASH_REMATCH[1]}[success=${BASH_REMATCH[2]} $POLKIT_PAM_MARK]${BASH_REMATCH[3]}"
+            found=1
+        fi
+        out+=("$line")
+    done < "$src"
+    [ "$found" = 1 ] || return 1
+    printf '%s\n' "#%PAM-1.0" \
+        "# shiori-shell: PAM rules for polkit (replace /usr/lib/pam.d/polkit-1, which only includes system-auth)." \
+        "# The auth lines of /etc/pam.d/system-auth with one change: only a wrong password goes on to" \
+        "# pam_faillock authfail, so a cancelled password dialog no longer counts as a failed login." \
+        "# Made by install.sh from your system-auth; ./install.sh --uninstall removes it." \
+        "" "${out[@]}" "" \
+        "account    include      system-auth" \
+        "password   include      system-auth" \
+        "session    include      system-auth"
+}
+
+# Without asking on a fresh install; with settings from before (or own polkit rules) it asks first
+setup_polkit() {
+    step "Password dialog"
+    local content rc=0
+    content="$(polkit_pam_content)" || rc=$?
+    if [ "$rc" = 2 ]; then
+        ok "no failed-login counter (pam_faillock) in system-auth: nothing to change"
+        return 0
+    elif [ "$rc" != 0 ]; then
+        warn "/etc/pam.d/system-auth looks different than expected: $POLKIT_PAM left alone (a cancelled password dialog may count as a failed login)"
+        return 0
+    fi
+    if [ -f "$POLKIT_PAM" ]; then
+        if [ "$(cat "$POLKIT_PAM")" = "$content" ]; then
+            ok "$POLKIT_PAM  ${dim}a cancelled password dialog is no failed login${reset}"
+            return 0
+        fi
+        # Not ours: your own rules, only replaced when you say so (a backup stays next to it)
+        if ! grep -qF "$POLKIT_PAM_MARK" "$POLKIT_PAM"; then
+            info "$POLKIT_PAM already has your own rules."
+            if ! ask "Replace them so a cancelled password dialog no longer counts as a failed login (backup next to it)?" n; then
+                note "kept"
+                return 0
+            fi
+            run sudo cp -p "$POLKIT_PAM" "$POLKIT_PAM.shiori-backup"
+        fi
+    elif [ "$FRESH" = 0 ]; then
+        info "A cancelled password dialog counts as a failed login now (three = locked for 10 minutes)."
+        if ! ask "Set up $POLKIT_PAM so only a wrong password counts?" y; then
+            note "skipped"
+            return 0
+        fi
+    fi
+    if [ "$DRY_RUN" = 1 ]; then
+        run sudo tee "$POLKIT_PAM"
+    else
+        sudo_keepalive
+        printf '%s\n' "$content" | sudo tee "$POLKIT_PAM" >/dev/null
+        sudo chmod 644 "$POLKIT_PAM"
+    fi
+    ok "$POLKIT_PAM  ${dim}a cancelled password dialog is no failed login${reset}"
+}
+
 # Prompt and greeting in every new terminal, as on the author's machine: starship as the prompt, fastfetch
 # at the top (only in interactive shells, not in tmux and not on the bare TTY). Each line only once per
 # rc file. The comment lines starting with "# shiori-shell:" are what --uninstall looks for.
@@ -923,6 +1004,18 @@ uninstall() {
             ok "lock screen file removed"
         fi
     fi
+    if [ -f "$POLKIT_PAM" ] && grep -qF "$POLKIT_PAM_MARK" "$POLKIT_PAM"; then
+        any=1
+        if ask "Remove $POLKIT_PAM, so polkit uses the system's rules again (needs sudo)?" y; then
+            if [ -f "$POLKIT_PAM.shiori-backup" ]; then
+                run sudo mv "$POLKIT_PAM.shiori-backup" "$POLKIT_PAM"
+                ok "your own $POLKIT_PAM is back"
+            else
+                run sudo rm "$POLKIT_PAM"
+                ok "polkit rules removed"
+            fi
+        fi
+    fi
     if [ -f /etc/vpn-killswitch.nft ] || [ -f /etc/systemd/system/vpn-killswitch.service ]; then
         any=1
         if ask "Remove the VPN killswitch (rules, boot service, sudo rule)?" y; then
@@ -1016,6 +1109,13 @@ check_only() {
     step "Files"
     if [ -f /etc/pam.d/quickshell-lock ]; then ok "/etc/pam.d/quickshell-lock"
     else warn "/etc/pam.d/quickshell-lock missing: the lock screen cannot unlock"; fi
+    # Only where system-auth counts failed logins (pam_faillock)
+    local pam_rc=0
+    polkit_pam_content >/dev/null || pam_rc=$?
+    if [ "$pam_rc" = 0 ]; then
+        if [ -f "$POLKIT_PAM" ] && grep -qF "$POLKIT_PAM_MARK" "$POLKIT_PAM"; then ok "$POLKIT_PAM"
+        else warn "$POLKIT_PAM not set up: a cancelled password dialog counts as a failed login (run ./install.sh)"; fi
+    fi
     if has tmux; then
         if [ -d "$REPO/tmux/plugins/tpm" ]; then ok "tmux plugins"
         else warn "tmux plugins missing (run ./install.sh)"; fi
@@ -1065,9 +1165,17 @@ else
     LOG="$(mktemp -t shiori-install.XXXXXX.log)"
 fi
 
+# A fresh install: no own settings yet and the shell not linked from an earlier run. Things a first install
+# should simply do are then done without asking (setup_polkit); otherwise they are asked first.
+FRESH=1
+if [ -e "$CONFIG/shiori-shell/settings.json" ] ||
+    { [ -L "$CONFIG/quickshell" ] && [ "$(readlink -f "$CONFIG/quickshell")" = "$REPO/quickshell" ]; }; then
+    FRESH=0
+fi
+
 STEPS=()
 if [ "$NO_PACKAGES" = 0 ]; then STEPS+=(check_system install_packages check_versions); fi
-STEPS+=(link_configs link_generated setup_folders setup_lock setup_prompt setup_autostart setup_tmux)
+STEPS+=(link_configs link_generated setup_folders setup_lock setup_polkit setup_prompt setup_autostart setup_tmux)
 if [ "$NO_PACKAGES" = 0 ]; then STEPS+=(setup_services setup_zen); fi
 STEP_TOTAL=${#STEPS[@]}
 for s in "${STEPS[@]}"; do "$s"; done
