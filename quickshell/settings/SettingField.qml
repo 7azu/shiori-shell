@@ -15,6 +15,12 @@ Rectangle {
 
     signal committed(string text)
 
+    // The typed text was not accepted (not a time of day): back to the stored one, the frame warns briefly
+    function reject() {
+        input.text = field.text;
+        rejectFlash.restart();
+    }
+
     function commit() {
         const t = input.text.trim();
         if (t !== field.text)
@@ -26,13 +32,19 @@ Rectangle {
     radius: Theme.px(8)
     color: Theme.tint(Theme.text, input.activeFocus ? 0.1 : 0.06)
     border.width: 1
-    border.color: input.activeFocus ? Theme.tint(Theme.accent, 0.6) : (warn ? Theme.tint(Theme.warn, 0.55) : "transparent")
+    border.color: rejectFlash.running ? Theme.tint(Theme.warn, 0.8) : (input.activeFocus ? Theme.tint(Theme.accent, 0.6) : (warn ? Theme.tint(Theme.warn, 0.55) : "transparent"))
     onTextChanged: {
         if (input.text !== text)
             input.text = text;
 
     }
     Component.onCompleted: input.text = text
+
+    Timer {
+        id: rejectFlash
+
+        interval: 900
+    }
 
     TextInput {
         id: input

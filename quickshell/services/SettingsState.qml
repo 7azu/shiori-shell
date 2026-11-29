@@ -42,7 +42,7 @@ Singleton {
         }
     })
     readonly property string probeScript: Qt.resolvedUrl("../scripts/settings_probe.py").toString().replace("file://", "")
-    readonly property var groups: ["Overview", "Shell", "Content"]
+    readonly property var groups: ["Shell", "Content"]
     readonly property var folderKeys: ["wallpapers", "screenshots", "music", "languages", "books", "notes", "projects"]
     readonly property var sections: [{
         "id": "system",
@@ -55,15 +55,107 @@ Singleton {
     }, {
         "id": "displays",
         "group": 0,
-        "name": "Displays",
+        "name": "Monitors",
         "seal": "画",
         "blurb": "Where your monitors stand, and how sharp, fast, large and turned each one is.",
         "page": "displays",
         "local": true,
         "words": "monitor monitors display screen screens arrangement layout position resolution refresh rate hz scale rotation rotate portrait landscape identify turn off"
     }, {
+        "id": "screen",
+        "group": 0,
+        "name": "Screen",
+        "seal": "灯",
+        "blurb": "Night light, and what the screen does while you are away.",
+        "file": "settings",
+        "words": "night light blue filter warm color temperature sunset sunrise hyprsunset redshift idle away lock dim darker monitors off screen off dpms standby suspend sleep hypridle keep awake",
+        "groups": [{
+            "title": "Night light",
+            "footer": "Switched on and off in the bar (screen icon). Auto warms the screen slowly over half an hour after the start and cools it again before the end.",
+            "rows": [{
+                "key": "settings:night.schedule",
+                "label": "Schedule",
+                "desc": "When Auto keeps the screen warm. Sunset and sunrise come from your time zone, nothing is asked on the network.",
+                "type": "choice",
+                "needs": ["hyprsunset"],
+                "options": [{
+                    "value": "sun",
+                    "label": "Sun times"
+                }, {
+                    "value": "custom",
+                    "label": "Own times"
+                }]
+            }, {
+                "key": "settings:night.from",
+                "label": "From",
+                "desc": "Start of your own times, as 20:00. Also used where the sun does not set.",
+                "type": "time",
+                "needs": ["hyprsunset"]
+            }, {
+                "key": "settings:night.until",
+                "label": "Until",
+                "desc": "End of your own times, as 07:00.",
+                "type": "time",
+                "needs": ["hyprsunset"]
+            }, {
+                "key": "settings:night.temperature",
+                "label": "Warmth",
+                "desc": "Color temperature at full warmth. Lower is warmer; an untouched screen has about 6500 K.",
+                "type": "number",
+                "min": 2000,
+                "max": 6000,
+                "step": 100,
+                "unit": "K",
+                "needs": ["hyprsunset"]
+            }]
+        }, {
+            "title": "While you are away",
+            "footer": "Minutes without input; the switch beside each turns a step off. Videos, games, calls and Keep awake (screen icon) hold all steps back. Any input ends the darkening and turns the monitors on again.",
+            "rows": [{
+                "key": "settings:idle.dim",
+                "switch": "settings:idle.dimOn",
+                "label": "Darker",
+                "desc": "The screen turns darker softly, as a first sign.",
+                "type": "number",
+                "min": 0,
+                "max": 120,
+                "step": 1,
+                "unit": "min"
+            }, {
+                "key": "settings:idle.lock",
+                "switch": "settings:idle.lockOn",
+                "label": "Lock",
+                "desc": "The lock screen comes up.",
+                "type": "number",
+                "min": 0,
+                "max": 120,
+                "step": 1,
+                "unit": "min"
+            }, {
+                "key": "settings:idle.screenOff",
+                "switch": "settings:idle.screenOffOn",
+                "label": "Monitors off",
+                "desc": "Saves power and spares OLED panels.",
+                "type": "number",
+                "min": 0,
+                "max": 240,
+                "step": 1,
+                "unit": "min"
+            }, {
+                "key": "settings:idle.suspend",
+                "switch": "settings:idle.suspendOn",
+                "label": "Standby",
+                "desc": "The computer goes to sleep; it locks before.",
+                "type": "number",
+                "min": 0,
+                "max": 480,
+                "step": 5,
+                "unit": "min"
+            }]
+        }]
+    }, {
         "id": "windows",
-        "group": 1,
+        "group": 0,
         "name": "Windows",
         "seal": "窓",
         "blurb": "How windows sit on the desktop: gaps, borders, corners, see-through, shadow, blur and motion.",
@@ -193,6 +285,7 @@ Singleton {
             }]
         }, {
             "title": "Motion",
+            "footer": "The animations of the shell itself (bar, pickers, dropdowns): Appearance, Simple animations.",
             "rows": [{
                 "key": "settings:windows.animations",
                 "label": "Animations",
@@ -200,6 +293,10 @@ Singleton {
                 "type": "toggle"
             }, {
                 "key": "settings:windows.animSpeed",
+                "when": {
+                    "key": "settings:windows.animations",
+                    "is": true
+                },
                 "label": "Speed",
                 "type": "choice",
                 "options": [{
@@ -216,7 +313,7 @@ Singleton {
         }]
     }, {
         "id": "appearance",
-        "group": 1,
+        "group": 0,
         "name": "Appearance",
         "seal": "観",
         "blurb": "Size and motion of the whole interface.",
@@ -224,6 +321,7 @@ Singleton {
         "local": true,
         "groups": [{
             "title": "Interface",
+            "footer": "How windows and workspaces move: Windows, Motion. Where the bar lives: Bar & Features.",
             "rows": [{
                 "key": "machine:uiScale",
                 "label": "Interface scale",
@@ -236,62 +334,26 @@ Singleton {
             }, {
                 "key": "machine:simpleAnimations",
                 "label": "Simple animations",
-                "desc": "Crossfade instead of small movements. Calmer on 60 Hz displays.",
+                "desc": "Crossfade instead of small movements. Calmer on 60 Hz monitors.",
                 "type": "toggle"
-            }]
-        }, {
-            "title": "Bar",
-            "rows": [{
-                "key": "machine:barScreen",
-                "label": "Bar monitor",
-                "desc": "There is always exactly one bar. This is where it lives.",
-                "type": "choice",
-                "options": "screens"
             }]
         }]
     }, {
         "id": "desktop",
-        "group": 1,
+        "group": 0,
         "name": "Desktop",
         "seal": "卓",
-        "blurb": "What moves on the desktop, and how calm it is.",
+        "blurb": "The launcher, the weather in the calendar and what decorates the desktop.",
         "file": "settings",
-        "words": "night light blue filter warm color temperature sunset sunrise hyprsunset redshift launcher search engine web weather forecast place city celsius fahrenheit polkit password administrator root pkexec authentication idle away lock dim darker monitors off screen off dpms standby suspend sleep hypridle",
+        "words": "launcher search engine web weather forecast place city celsius fahrenheit visualizer cava wave stars starry sky polkit password administrator root pkexec authentication",
         "groups": [{
-            "title": "Night light",
-            "footer": "Switched on and off in the bar (screen icon). Auto warms the screen slowly over half an hour after the start and cools it again before the end.",
+            "title": "Launcher",
+            "footer": "In the launcher's search: = calculates, : finds emoji, ? searches the web, > runs a command, / finds files.",
             "rows": [{
-                "key": "settings:night.schedule",
-                "label": "Schedule",
-                "desc": "When Auto keeps the screen warm. Sunset and sunrise come from your time zone, nothing is asked on the network.",
-                "type": "choice",
-                "needs": ["hyprsunset"],
-                "options": [{
-                    "value": "sun",
-                    "label": "Sun times"
-                }, {
-                    "value": "custom",
-                    "label": "Own times"
-                }]
-            }, {
-                "key": "settings:night.from",
-                "label": "From",
-                "desc": "Start of your own times, as 20:00. Also used where the sun does not set.",
+                "key": "settings:launcher.searchUrl",
+                "label": "Web search",
+                "desc": "The address that ? opens. %s stands for what you typed.",
                 "type": "text"
-            }, {
-                "key": "settings:night.until",
-                "label": "Until",
-                "desc": "End of your own times, as 07:00.",
-                "type": "text"
-            }, {
-                "key": "settings:night.temperature",
-                "label": "Warmth",
-                "desc": "Color temperature at full warmth. Lower is warmer; an untouched screen has about 6500 K.",
-                "type": "number",
-                "min": 2000,
-                "max": 6000,
-                "step": 100,
-                "unit": "K"
             }]
         }, {
             "title": "Weather",
@@ -303,11 +365,19 @@ Singleton {
                 "type": "toggle"
             }, {
                 "key": "settings:weather.place",
+                "when": {
+                    "key": "settings:weather.enabled",
+                    "is": true
+                },
                 "label": "Place",
                 "desc": "A town or city, like Tokyo. Empty uses the main city of your time zone.",
                 "type": "text"
             }, {
                 "key": "settings:weather.unit",
+                "when": {
+                    "key": "settings:weather.enabled",
+                    "is": true
+                },
                 "label": "Unit",
                 "desc": "Temperatures in Celsius or Fahrenheit.",
                 "type": "choice",
@@ -320,80 +390,15 @@ Singleton {
                 }]
             }]
         }, {
-            "title": "While you are away",
-            "footer": "Minutes without input; the switch beside each turns a step off. Videos, games, calls and Keep awake (screen icon) hold all steps back. Any input ends the darkening and turns the monitors on again.",
-            "rows": [{
-                "key": "settings:idle.dim",
-                "switch": "settings:idle.dimOn",
-                "label": "Darker",
-                "desc": "The screen turns darker softly, as a first sign.",
-                "type": "number",
-                "min": 0,
-                "max": 120,
-                "step": 1,
-                "unit": "min"
-            }, {
-                "key": "settings:idle.lock",
-                "switch": "settings:idle.lockOn",
-                "label": "Lock",
-                "desc": "The lock screen comes up.",
-                "type": "number",
-                "min": 0,
-                "max": 120,
-                "step": 1,
-                "unit": "min"
-            }, {
-                "key": "settings:idle.screenOff",
-                "switch": "settings:idle.screenOffOn",
-                "label": "Monitors off",
-                "desc": "Saves power and spares OLED panels.",
-                "type": "number",
-                "min": 0,
-                "max": 240,
-                "step": 1,
-                "unit": "min"
-            }, {
-                "key": "settings:idle.suspend",
-                "switch": "settings:idle.suspendOn",
-                "label": "Standby",
-                "desc": "The computer goes to sleep; it locks before.",
-                "type": "number",
-                "min": 0,
-                "max": 480,
-                "step": 5,
-                "unit": "min"
-            }]
-        }, {
-            "title": "Password prompt",
-            "footer": "When an app asks for administrator rights. While the shell is not running, hyprpolkitagent takes over by itself.",
-            "rows": [{
-                "key": "settings:polkit.ownDialog",
-                "label": "Shell password dialog",
-                "desc": "Asks for your password in a card in the look of the shell. Off: hyprpolkitagent's own window.",
-                "type": "toggle"
-            }]
-        }, {
-            "title": "Launcher",
-            "footer": "In the launcher's search: = calculates, : finds emoji, ? searches the web, > runs a command, / finds files.",
-            "rows": [{
-                "key": "settings:launcher.searchUrl",
-                "label": "Web search",
-                "desc": "The address that ? opens. %s stands for what you typed.",
-                "type": "text"
-            }]
-        }, {
-            "title": "Visualizer",
+            "title": "Decoration",
+            "footer": "The galaxy in the Wi-Fi, Bluetooth and VPN pickers is part of those tools and stays as it is.",
             "rows": [{
                 "key": "settings:desktop.visualizer",
                 "label": "Audio visualizer",
                 "desc": "The wave along the bottom of workspace 1. Off also stops listening to the audio output.",
                 "type": "toggle",
                 "needs": ["cava"]
-            }]
-        }, {
-            "title": "Starry sky",
-            "footer": "The galaxy in the Wi-Fi, Bluetooth and VPN pickers is part of those tools and stays as it is.",
-            "rows": [{
+            }, {
                 "key": "settings:desktop.stars",
                 "label": "Stars",
                 "desc": "The sky in the power menu, lock screen and workspace overview. Calm keeps the stars but stops twinkling and drift.",
@@ -409,18 +414,33 @@ Singleton {
                     "label": "Animated"
                 }]
             }]
+        }, {
+            "title": "Password prompt",
+            "footer": "When an app asks for administrator rights. While the shell is not running, hyprpolkitagent takes over by itself.",
+            "rows": [{
+                "key": "settings:polkit.ownDialog",
+                "label": "Shell password dialog",
+                "desc": "Asks for your password in a card in the look of the shell. Off: hyprpolkitagent's own window.",
+                "type": "toggle"
+            }]
         }]
     }, {
         "id": "bar",
-        "group": 1,
+        "group": 0,
         "name": "Bar & Features",
         "seal": "帯",
         "blurb": "Every icon is a feature. Off removes the icon and stops what it polls in the background.",
         "file": "bar",
         "local": true,
         "groups": [{
-            "title": "Order",
+            "title": "Place and order",
             "rows": [{
+                "key": "machine:barScreen",
+                "label": "Bar monitor",
+                "desc": "There is always exactly one bar. This is where it lives.",
+                "type": "choice",
+                "options": "screens"
+            }, {
                 "key": "",
                 "label": "Arrange icons",
                 "desc": "Closes this window and lets you drag the icons in the bar itself. A click anywhere else ends it. A middle click on the logo does the same.",
@@ -435,12 +455,12 @@ Singleton {
             "rows": [feature("sync", "Sync", "Git folders, cloud drives and your own sync commands.", []), feature("claude", "AI usage", "Limits and tokens of Claude Code and Codex.", []), feature("vpn", "VPN", "Connection, location and throughput.", ["nmcli"]), feature("audio", "Audio", "What is playing, volume and outputs.", []), feature("stats", "System stats", "Processor, graphics, memory and disk.", []), feature("screen", "Screen", "Night light and keep awake.", []), feature("battery", "Battery", "Charge and power.", ["upower"])]
         }, {
             "title": "Fixed places",
-            "rows": [feature("tray", "Tray", "The programs that keep running in the background (Steam, chat apps) as icons right of the gear. Click one to bring it up, right-click it for its menu.", []), feature("settings", "Settings", "The gear next to the logo that opens this window. Super + , works without it.", []), feature("power", "Power menu", "At the far right: shut down, restart, lock, log out.", [])]
+            "rows": [feature("tray", "Tray", "The programs that keep running in the background (Steam, chat apps) as icons right of the gear. Click one to bring it up, right-click it for its menu.", []), feature("settings", "Settings", "The gear next to the logo that opens this window. Super + , works without it.", []), feature("power", "Power menu", "At the far right: shut down, reboot, lock, log out.", [])]
         }]
     }, {
         // The rows come from Hyprland's config at run time: groupsOf() asks services/Keybinds
         "id": "shortcuts",
-        "group": 1,
+        "group": 0,
         "name": "Shortcuts",
         "seal": "鍵",
         "blurb": "Which keys do what. Click a shortcut and press the new keys.",
@@ -449,7 +469,7 @@ Singleton {
         "words": "keys keybindings keybinds hotkeys shortcut modifier super bind"
     }, {
         "id": "folders",
-        "group": 2,
+        "group": 1,
         "name": "Folders",
         "seal": "庫",
         "blurb": "Where the shell looks for your things. ~, $PICTURES, $MUSIC and $DOCUMENTS work in every path.",
@@ -471,7 +491,7 @@ Singleton {
         }]
     }, {
         "id": "sync",
-        "group": 2,
+        "group": 1,
         "name": "Sync",
         "seal": "同",
         "blurb": "One row in the sync dropdown per entry. Without entries the sync icon is gone.",
@@ -480,10 +500,10 @@ Singleton {
         "words": "git rclone remote ssh key vault drive command"
     }, {
         "id": "languages",
-        "group": 2,
-        "name": "Languages",
+        "group": 1,
+        "name": "Language tool",
         "seal": "語",
-        "blurb": "How the language tool translates, and where languages live that are not in the languages folder.",
+        "blurb": "How the language tool translates, and where languages live that are not in the languages folder (that one is set under Folders).",
         "file": "settings",
         "groups": [{
             "title": "Translation",
@@ -526,7 +546,7 @@ Singleton {
         }]
     }, {
         "id": "icons",
-        "group": 2,
+        "group": 1,
         "name": "App Icons",
         "seal": "印",
         "blurb": "Your own icons for apps and windows. The files live in ~/.config/shiori-shell/icons.",
@@ -546,7 +566,7 @@ Singleton {
         }]
     }, {
         "id": "addons",
-        "group": 2,
+        "group": 1,
         "name": "Add-ons",
         "seal": "加",
         "blurb": "Private parts that are not in the repository. They live in ~/.config/shiori-shell/addons.",
@@ -661,6 +681,20 @@ Singleton {
 
     function shownRow(row) {
         return !row.adv || advanced;
+    }
+
+    // A row can depend on another one ("when": {key, is}): Speed only matters with Animations on
+    function activeRow(row) {
+        return !row.when || same(read(row.when.key), row.when.is);
+    }
+
+    // A time of day as HH:MM ("7", "7:30", "0730", "19.45"); "" = not a time
+    function timeOf(text) {
+        const m = /^(\d{1,2})(?:[:.]?(\d{2}))?$/.exec(String(text || "").trim());
+        if (!m || Number(m[1]) > 23 || Number(m[2] || 0) > 59)
+            return "";
+
+        return (m[1].length < 2 ? "0" : "") + m[1] + ":" + (m[2] || "00");
     }
 
     // Next/previous page in the rail
@@ -886,8 +920,9 @@ Singleton {
         if (sec.file === "machine")
             return MachineConfig.localFile;
 
+        // Bar icons and bar monitor live in two files of the same folder: the folder
         if (sec.file === "bar")
-            return BarIcons.localFile;
+            return BarIcons.localFile.substring(0, BarIcons.localFile.lastIndexOf("/"));
 
         return "";
     }

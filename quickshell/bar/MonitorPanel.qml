@@ -83,7 +83,7 @@ Item {
                 spacing: 2
 
                 Text {
-                    text: "Displays"
+                    text: "Monitors"
                     color: WalColors.color2
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.sizeHeading
@@ -379,7 +379,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "click a display  ·  ←/→ + enter  ·  esc"
+            text: "click a monitor  ·  ←/→ + enter  ·  esc"
             color: WalColors.withAlpha(WalColors.color7, 0.3)
             font.family: Theme.fontUi
             font.pixelSize: Theme.sizeMicro

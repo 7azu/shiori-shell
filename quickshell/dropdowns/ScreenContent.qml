@@ -92,7 +92,7 @@ Item {
         DropdownHeader {
             glyph: "\u{F0379}"
             title: "Screen"
-            settingsSection: "desktop"
+            settingsSection: "screen"
         }
 
         // ---------- Night light ----------

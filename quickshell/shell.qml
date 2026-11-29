@@ -62,7 +62,8 @@ ShellRoot {
     IpcHandler {
         target: "settings"
         function toggle(): void { SettingsState.toggle(); }
-        // page: system, appearance, desktop, bar, folders, sync, languages, icons, addons ("" = last one)
+        // page: system, displays, screen, windows, appearance, desktop, bar, shortcuts, folders, sync, languages,
+        // icons, addons ("" = last one); the ids are those in services/SettingsState (sections)
         function open(page: string): void { SettingsState.openAt(page); }
         function close(): void { SettingsState.close(); }
         function isOpen(): bool { return SettingsState.open; }

@@ -111,10 +111,19 @@ Item {
         y: Theme.px(22)
         spacing: Theme.px(11)
 
-        Seal {
-            kanji: "栞"
-            active: true
-            size: Theme.px(34)
+        // The same icon as "Shiori Settings" in the launcher (services/AppLauncherState): our own drawing,
+        // or the own icon named "shiori-settings" from the settings when there is one
+        Image {
+            readonly property real size: Theme.px(34)
+
+            width: size
+            height: size
+            anchors.verticalCenter: parent.verticalCenter
+            source: Settings.icon("shiori-settings") || Qt.resolvedUrl("../resources/icons/shiori-settings.svg")
+            sourceSize: Qt.size(size * 2, size * 2)
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
         }
 
         Column {

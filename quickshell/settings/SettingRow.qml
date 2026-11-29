@@ -40,6 +40,8 @@ Item {
     // The control gets a line of its own
     readonly property bool wide: (row.type === "choice" && opts.length > 4) || row.type === "color"
     readonly property var missing: SettingsState.missing(row)
+    // false = another row switches this one off ("when"); it stays readable but cannot be changed
+    readonly property bool active: SettingsState.activeRow(row)
     readonly property bool folderMissing: row.type === "path" && !!value && SettingsState.probe.paths[Settings.expand(value)] === false
     readonly property real pad: Theme.px(14)
     // Keybinding: what the row has to say right now ({ text, tone }); null otherwise
@@ -158,6 +160,16 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 active: !rowItem.wide && !rowItem.isMap
+                enabled: rowItem.active
+                opacity: rowItem.active ? 1 : 0.35
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 200
+                    }
+
+                }
+
                 sourceComponent: {
                     switch (rowItem.row.type) {
                     case "toggle":
@@ -168,6 +180,7 @@ Item {
                         return numberControl;
                     case "text":
                     case "path":
+                    case "time":
                         return fieldControl;
                     case "info":
                         return infoControl;
@@ -302,7 +315,7 @@ Item {
             spacing: Theme.px(6)
 
             SettingField {
-                width: Theme.px(rowItem.row.type === "path" ? 254 : 290)
+                width: Theme.px(rowItem.row.type === "path" ? 254 : (rowItem.row.type === "time" ? 88 : 290))
                 text: rowItem.value === undefined || rowItem.value === null ? "" : String(rowItem.value)
                 placeholder: {
                     const d = SettingsState.defaultOf(rowItem.row.key);
@@ -310,7 +323,21 @@ Item {
                 }
                 warn: rowItem.folderMissing
                 onCommitted: (t) => {
-                    return rowItem.set(t);
+                    if (rowItem.row.type === "time") {
+                        // Written as HH:MM; anything that is not a time of day is not stored
+                        // Emptied = back to the default time
+                        const time = t === "" ? String(SettingsState.defaultOf(rowItem.row.key) || "") : SettingsState.timeOf(t);
+                        if (time === "") {
+                            reject();
+                            return ;
+                        }
+                        t = time;
+                    }
+                    rowItem.set(t);
+                    // "7" became "07:00": show what was stored
+                    if (input.text !== t)
+                        input.text = t;
+
                 }
             }
 
