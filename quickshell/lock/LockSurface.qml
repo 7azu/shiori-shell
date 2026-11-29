@@ -35,6 +35,10 @@ Item {
     // already slid in as a surface (same components). So the start image IS already the finished
     // lock screen -> no own intro, only swap the start image briefly against our own image.
     property bool preEntered: false
+    // What only the lock screen shows beside the clock: weather at the left edge (LockWeather),
+    // notifications and battery in the upper right corner (LockStatus). Off on the login screen: nobody
+    // is logged in there, so there is no weather setting and no notification to show.
+    property bool extras: true
     property real handoffMix: 1
     // Opacity of the start image: normally it fades out with the frost, after the power menu via handoffMix
     readonly property real shotOpacity: preEntered ? handoffMix : Math.max(0, 1 - frost / 0.85)
@@ -352,6 +356,20 @@ Item {
         fade: root.fade
         wake: root.wake
         primary: root.primary
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.extras && root.primary
+
+        sourceComponent: LockExtras {
+            enter: root.enter
+            fade: root.fade
+            wake: root.wake
+            // from here on notifications are counted and the weather is kept fresh
+            Component.onCompleted: LockInfoState.active = true
+        }
+
     }
 
     // ---------- Login (appears on waking) ----------

@@ -34,6 +34,10 @@ Singleton {
     }
     readonly property int count: list.length + past.length
     readonly property string historyFile: Quickshell.stateDir + "/notification-history.json"
+    // For the lock screen (its own qs instance, services/LockInfoState): which apps sent something and
+    // when, newest first. Deliberately without title and text: on a locked screen anybody can read along.
+    readonly property string recentFile: Quickshell.env("XDG_RUNTIME_DIR") + "/quickshell-notifications-recent.json"
+    readonly property int recentMax: 40
     // How many entries the file keeps at most
     readonly property int historyMax: 80
 
@@ -218,6 +222,31 @@ Singleton {
         return n.expireTimeout > 0 ? Math.max(2000, n.expireTimeout) : 6000;
     }
 
+    // The icon of the app itself (never the picture of the notification, which is part of its content)
+    function appIconOf(n) {
+        // Quickshell hands a plain theme icon (notify-send -i <name>) over as image://icon/<name>
+        const img = String(n.image || "");
+        const ic = n.appIcon || n.desktopEntry || (img.startsWith("image://icon/") ? img.slice(13) : "");
+        if (ic.startsWith("/"))
+            return "file://" + ic;
+
+        if (ic.startsWith("file://"))
+            return ic;
+
+        return ic ? Quickshell.iconPath(ic, true) : "";
+    }
+
+    function noteRecent(n) {
+        const entry = {
+            "app": n.appName || n.desktopEntry || "",
+            "icon": appIconOf(n),
+            "glyph": glyphOf(n.appName || ""),
+            "time": Date.now()
+        };
+        persist.recent = [entry].concat(persist.recent).slice(0, recentMax);
+        recentView.setText(JSON.stringify(persist.recent));
+    }
+
     // Icon: embedded image > path > icon name from the theme ("" = symbol/letter as a fallback)
     function iconOf(n) {
         // Quickshell also stores plain theme icons as image://icon/<name> -> check first,
@@ -266,6 +295,8 @@ Singleton {
         // Marks the entries this run of the shell wrote: after a reload those notifications are still
         // live (keepOnReload), so they must not come back a second time as past ones
         property string session: ""
+        // What recentFile holds (survives a reload, so the file is not cut short by one)
+        property var recent: []
 
         reloadableId: "notificationState"
     }
@@ -300,7 +331,11 @@ Singleton {
             });
             saveSoon.restart();
             // After a reload Quickshell reports the old ones again: no toast, no sound
-            if (root.centerOpen || n.lastGeneration)
+            if (n.lastGeneration)
+                return ;
+
+            root.noteRecent(n);
+            if (root.centerOpen)
                 return ;
 
             if (!persist.dnd)
@@ -309,6 +344,13 @@ Singleton {
             })).slice(0, 4);
 
         }
+    }
+
+    FileView {
+        id: recentView
+
+        path: root.recentFile
+        printErrors: false
     }
 
     // The history file: read once at the start, written a moment after every change

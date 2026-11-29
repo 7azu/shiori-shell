@@ -66,9 +66,9 @@ Singleton {
         "group": 0,
         "name": "Screen",
         "seal": "灯",
-        "blurb": "Night light, and what the screen does while you are away.",
+        "blurb": "Night light, the lock screen, and what the screen does while you are away.",
         "file": "settings",
-        "words": "night light blue filter warm color temperature sunset sunrise hyprsunset redshift idle away lock dim darker monitors off screen off dpms standby suspend sleep hypridle keep awake",
+        "words": "night light blue filter warm color temperature sunset sunrise hyprsunset redshift idle away lock lock screen weather notifications dim darker monitors off screen off dpms standby suspend sleep hypridle keep awake",
         "groups": [{
             "title": "Night light",
             "footer": "Switched on and off in the bar (screen icon). Auto warms the screen slowly over half an hour after the start and cools it again before the end.",
@@ -107,6 +107,24 @@ Singleton {
                 "step": 100,
                 "unit": "K",
                 "needs": ["hyprsunset"]
+            }]
+        }, {
+            "title": "Lock screen",
+            "footer": "Beside the clock and the date. The login screen never shows either.",
+            "rows": [{
+                "key": "settings:lock.weather",
+                "when": {
+                    "key": "settings:weather.enabled",
+                    "is": true
+                },
+                "label": "Weather",
+                "desc": "Condition and temperature at the left edge. Needs the weather to be on (Desktop); asked when the screen locks and every half hour while it is.",
+                "type": "toggle"
+            }, {
+                "key": "settings:lock.notifications",
+                "label": "Notifications",
+                "desc": "Which apps sent something since the screen was locked, and how many. Never their title or text.",
+                "type": "toggle"
             }]
         }, {
             "title": "While you are away",
@@ -357,7 +375,7 @@ Singleton {
             }]
         }, {
             "title": "Weather",
-            "footer": "Shown in the calendar (a click on the clock). The forecast comes from Open-Meteo: only the coordinates of the place are sent, and only when the calendar opens.",
+            "footer": "Shown in the calendar (a click on the clock). The forecast comes from Open-Meteo: only the coordinates of the place are sent, and only when the calendar opens or the screen locks.",
             "rows": [{
                 "key": "settings:weather.enabled",
                 "label": "Weather in the calendar",

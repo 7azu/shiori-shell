@@ -92,6 +92,11 @@ PanelWindow {
             return ;
 
         anchor.pin();
+        // Locking from here shows the weather in the preview of the lock screen (lockExtras): ask now, if
+        // the last answer is old, so it is there and the same one the lock screen reads
+        if (LockInfoState.weatherOn)
+            WeatherState.refresh();
+
         // Pause the wallpaper animation, otherwise the image no longer matches the video after unlocking
         frozenVideoMons = WallpaperPickerState.freezeAnimation(true);
         lockWall = "";
@@ -639,6 +644,20 @@ PanelWindow {
         enter: 0
         visible: powerMenu.locking && enter > 0
         primary: !!anchor.screen && anchor.screen.name === MachineConfig.activeBarScreen(Quickshell.screens).name
+    }
+
+    // Weather and battery fall in with them: the lock screen shows them from its first frame, so without
+    // them here they appeared a second after the date (when the real lock screen took over)
+    Loader {
+        anchors.fill: parent
+        active: lockFg.primary
+        visible: lockFg.visible
+
+        sourceComponent: LockExtras {
+            enter: lockFg.enter
+            notifications: false
+        }
+
     }
 
 }

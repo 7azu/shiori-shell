@@ -3,16 +3,19 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Weather for the calendar panel (bar/WeatherStrip). The data comes from scripts/weather.py
-// (Open-Meteo, no key): the weather right now and the next days at one place.
+// Weather for the calendar panel (bar/WeatherColumn) and the lock screen (lock/LockWeather). The data
+// comes from scripts/weather.py (Open-Meteo, no key): the weather right now and the next days at one place.
 //
 // Settings (settings.json, "weather"):
 //   enabled  true | false      the strip in the calendar
 //   place    "Tokyo"           a town or city; empty = the rough position of the night light (time zone)
 //   unit     "c" | "f"
 //
-// Nothing is fetched in the background: refresh() is called when the calendar opens and only asks the
-// network when the last answer is older than maxAge. Until the new answer is there the old one stays.
+// Nothing is fetched in the background: refresh() is called when the calendar opens (and by the lock
+// screen while it is up, services/LockInfoState) and only asks the network when the last answer is older
+// than maxAge. Until the new answer is there the old one stays.
+// The last answer is kept in ~/.cache/quickshell/weather-last.json: the lock screen is its own qs instance
+// and starts with what the shell already knew, and after a restart the calendar is not empty.
 Singleton {
     id: root
 
@@ -29,6 +32,7 @@ Singleton {
     // What the request in flight asked for; an answer to an older question is dropped
     property string asked: ""
     readonly property string question: place + "\n" + unit
+    readonly property string cacheFile: Quickshell.env("HOME") + "/.cache/quickshell/weather-last.json"
 
     function refresh(force) {
         if (!enabled || proc.running)
@@ -117,7 +121,42 @@ Singleton {
     }
 
     // Another place or unit: the old numbers no longer fit, so the next opening asks again
-    onQuestionChanged: fetchedMs = 0
+    onQuestionChanged: {
+        fetchedMs = 0;
+        restore();
+    }
+    // Takes the answer on disk if it is newer than ours. Only an answer to the same question (place and
+    // unit) counts.
+    function restore() {
+        try {
+            const last = JSON.parse(cache.text());
+            if (last && last.question === question && last.data && last.data.ok && (last.fetchedMs || 0) > fetchedMs) {
+                data = last.data;
+                error = "";
+                fetchedMs = last.fetchedMs;
+            }
+        } catch (e) {
+        }
+    }
+
+    Component.onCompleted: {
+        restore();
+        // the cache folder may not exist yet on a fresh system
+        Quickshell.execDetached(["mkdir", "-p", cacheFile.replace(/\/[^/]*$/, "")]);
+    }
+
+    // Shell and lock screen are two instances: whichever asked last writes the file, the other follows.
+    // This way both show the same numbers (the lock screen takes over the shell's picture when locking).
+    FileView {
+        id: cache
+
+        path: root.cacheFile
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.restore()
+    }
 
     Process {
         id: proc
@@ -138,6 +177,11 @@ Singleton {
                     root.data = answer;
                     root.error = "";
                     root.fetchedMs = Date.now();
+                    cache.setText(JSON.stringify({
+                        "question": root.question,
+                        "fetchedMs": root.fetchedMs,
+                        "data": answer
+                    }));
                 } else {
                     root.error = answer && answer.error ? answer.error : "bad answer";
                     // A place that does not exist must not keep showing the weather of the one before

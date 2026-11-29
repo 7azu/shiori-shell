@@ -86,9 +86,23 @@ Variants {
         }
 
         LockForeground {
+            id: fg
+
             anchors.fill: parent
             enter: win.enter
             primary: win.modelData.name === MachineConfig.activeBarScreen(Quickshell.screens).name
+        }
+
+        // Weather and battery, as the lock screen shows them (it takes this image over)
+        Loader {
+            anchors.fill: parent
+            active: fg.primary
+
+            sourceComponent: LockExtras {
+                enter: win.enter
+                notifications: false
+            }
+
         }
 
     }

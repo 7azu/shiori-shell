@@ -29,6 +29,10 @@
   "tray": {
     "hidden": []
   },
+  "lock": {
+    "weather": true,
+    "notifications": true
+  },
   "polkit": {
     "ownDialog": true
   },

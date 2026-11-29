@@ -79,7 +79,8 @@ Change the wallpaper, and the bar, terminals, editor, GTK and Qt apps and a few 
 - For Japanese: furigana, a dictionary and the free library Aozora Bunko
 
 **Windows and tools**
-- Lock screen, power menu, workspace overview (right-click the workspaces)
+- Lock screen (with the weather and which apps sent a notification while it was locked), power menu,
+  workspace overview (right-click the workspaces)
 - While you are away: the screen turns darker, then locks, the monitors go off; standby can be added (each step adjustable)
 - Screenshot editor and video editor (trim, crop, compress with HandBrake)
 - Encrypted folders (gocryptfs) that unlock with a password in the file browser and yazi
@@ -235,6 +236,9 @@ and the XDG folders (`$PICTURES`, `$MUSIC`, `$DOCUMENTS`, `$DOWNLOAD`, `$VIDEOS`
 **`desktop`**: `"visualizer": false` turns the audio wave on workspace 1 off, `"stars"` is `"off"`, `"calm"`
 or `"animated"` for the sky in the power menu, lock screen and workspace overview.
 
+**`lock`**: `"weather": false` and `"notifications": false` take the weather and the notification count
+off the lock screen. The count only ever shows which apps sent something, never a title or text.
+
 **`launcher`**: `"searchUrl"` is the address that `?` in the launcher opens, with `%s` for what you typed
 (default `https://duckduckgo.com/?q=%s`).
 
@@ -258,7 +262,7 @@ shell's dialog, and in a pinentry-qt window when the shell is not running or the
 
 **`weather`**: the weather in the calendar. `"place"` is a town or city (`"Tokyo"`); empty uses the main
 city of your time zone. `"unit"` is `"c"` or `"f"`, `"enabled": false` hides it. The forecast comes from
-Open-Meteo without an account: only the coordinates of the place are sent, and only when the calendar opens.
+Open-Meteo without an account: only the coordinates of the place are sent, and only when the calendar opens or the screen locks.
 
 **`keys`**: your keyboard shortcuts, written by the Shortcuts page. `"mod": "ALT"` makes Alt the main
 modifier, `"binds": { "terminal": "SUPER + Return", "trash": "" }` gives one shortcut other keys or
