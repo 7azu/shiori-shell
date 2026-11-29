@@ -51,6 +51,7 @@ Singleton {
     readonly property bool echo: !!shown && shown.echo
     readonly property string footnote: shown ? shown.footnote : ""
     readonly property string errorMessage: ""
+    readonly property string notice: ""
     readonly property string allowLabel: shown && shown.mode === "confirm" ? "Allow" : "Unlock"
     readonly property string cancelLabel: shown && shown.mode === "confirm" ? "Deny" : (shown && shown.mode === "notice" ? "Dismiss" : "Cancel")
 

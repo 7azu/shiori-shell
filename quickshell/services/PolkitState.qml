@@ -48,6 +48,11 @@ Singleton {
     property string who: ""
     readonly property string footnote: who !== "" ? "AS " + who.toUpperCase() : ""
     readonly property string errorMessage: flow && flow.supplementaryIsError && flow.supplementaryMessage ? String(flow.supplementaryMessage) : ""
+    // PAM's notes for this request, e.g. "The account is locked due to 3 failed logins." and
+    // "(4 minutes left to unlock)" from pam_faillock. Without them a locked account looked like a
+    // wrong password. Collected per attempt: the notes after a new question start a new list.
+    property string notice: ""
+    property bool noticeRenew: false
 
     Binding on message {
         when: root.flow !== null
@@ -111,6 +116,8 @@ Singleton {
     // A new request starts fresh
     onFlowChanged: {
         checking = false;
+        notice = "";
+        noticeRenew = false;
         if (flow) {
             succeeded = false;
             failures = 0;
@@ -168,9 +175,23 @@ Singleton {
 
         function onIsResponseRequiredChanged() {
             // A new question (after a wrong password polkit asks again)
-            if (root.flow && root.flow.isResponseRequired)
+            if (root.flow && root.flow.isResponseRequired) {
                 root.checking = false;
+                // The next notes belong to the next attempt
+                root.noticeRenew = true;
+            }
+        }
 
+        function onSupplementaryMessageChanged() {
+            const msg = root.flow ? String(root.flow.supplementaryMessage || "").trim() : "";
+            if (msg === "" || root.flow.supplementaryIsError)
+                return ;
+
+            if (root.noticeRenew) {
+                root.notice = "";
+                root.noticeRenew = false;
+            }
+            root.notice = root.notice === "" ? msg : root.notice + " " + msg;
         }
 
         target: root.flow

@@ -562,6 +562,19 @@ PanelWindow {
                     lineHeight: 1.15
                 }
 
+                // PAM's notes, e.g. that the account is locked for a few minutes (services/PolkitState)
+                Text {
+                    width: parent.width
+                    visible: win.auth.notice !== ""
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: win.auth.notice
+                    color: Theme.bad
+                    font.family: Theme.fontUi
+                    font.pixelSize: Theme.sizeSmall
+                    lineHeight: 1.15
+                }
+
             }
 
             Item {
