@@ -101,6 +101,34 @@ Item {
     })
     property real lastMouseX: -1
     property real lastMouseY: -1
+
+    // Hover is the selection, but the tiles only report hover on mouse movement. After a wheel
+    // scroll the tile under the resting cursor is selected once the scroll animation has finished
+    // (setting currentIndex earlier would make the grid jump to a tile that is still outside).
+    // Skipped if the mouse moved in the meantime: then the normal hover has already chosen.
+    function noteWheelHover(view, handler) {
+        const sp = handler.point.scenePosition;
+        view.wheelHover = {
+            "x": sp.x,
+            "y": sp.y,
+            "lx": lastMouseX,
+            "ly": lastMouseY
+        };
+    }
+
+    function selectAfterScroll(view) {
+        const h = view.wheelHover;
+        view.wheelHover = null;
+        if (!h || h.lx !== lastMouseX || h.ly !== lastMouseY)
+            return ;
+
+        const p = view.mapFromItem(null, h.x, h.y);
+        const idx = view.indexAt(p.x + view.contentX, p.y + view.contentY);
+        if (idx >= 0)
+            view.currentIndex = idx;
+
+    }
+
     // Same tiles and cells as in the music picker (Theme), the icon grows in the old ratio
     // (60 px icon in an 88 px tile)
     // Emoji are many and need no label to be told apart: smaller tiles, more per row
@@ -729,6 +757,8 @@ Item {
         GridView {
             id: grid
 
+            property var wheelHover: null
+
             // Only whole rows: round the height down to a multiple of the row height, otherwise
             // a strip of the next row sticks into view at the bottom
             anchors.top: parent.top
@@ -757,10 +787,13 @@ Item {
                 property: "contentY"
                 duration: 260
                 easing.type: Easing.OutCubic
+                onFinished: root.selectAfterScroll(grid)
             }
 
             // Mouse wheel: one notch = one row (touchpad: proportional)
             WheelHandler {
+                id: gridWheel
+
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: (event) => {
                     const d = event.angleDelta.y;
@@ -783,6 +816,7 @@ Item {
                     scrollAnim.stop();
                     scrollAnim.to = to;
                     scrollAnim.start();
+                    root.noteWheelHover(grid, gridWheel);
                     event.accepted = true;
                 }
             }

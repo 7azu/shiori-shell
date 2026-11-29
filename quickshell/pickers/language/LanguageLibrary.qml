@@ -277,6 +277,8 @@ Item {
 
         // Mouse wheel: one notch = one row; touchpad: 60 px of travel = one row
         MouseArea {
+            id: libWheel
+
             property real pending: 0
 
             anchors.fill: parent
@@ -299,6 +301,22 @@ Item {
                 pending -= steps * unit;
                 const base = scrollAnim.running ? scrollAnim.to : listView.contentY;
                 lib.scrollTo((Math.round(base / lib.stride) - steps) * lib.stride);
+                // Hover is the selection, but the cards only report hover on mouse movement: select the
+                // card under the resting cursor once the scroll ends. The MouseArea is a child of the
+                // Flickable (= in the contentItem), so map to the view first.
+                if (lib.picker.kbList !== "audio")
+                    return ;
+
+                const target = scrollAnim.running ? scrollAnim.to : listView.contentY;
+                const p = libWheel.mapToItem(listView, wheel.x, wheel.y);
+                const rowItem = listView.itemAt(p.x, p.y + target);
+                if (!rowItem)
+                    return ;
+
+                const card = rowItem.childAt(p.x - rowItem.x, p.y + target - rowItem.y);
+                if (card && card.entry !== undefined)
+                    lib.picker.kbIndex = card.entry;
+
             }
         }
 

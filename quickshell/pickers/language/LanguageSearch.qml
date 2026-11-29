@@ -268,6 +268,11 @@ Item {
 
             searchScroll.to = to;
             searchScroll.start();
+            // Hover is the selection: select the hit under the resting cursor after the scroll
+            const idx = searchList.indexAt(wheel.x, wheel.y + to);
+            if (idx >= 0 && picker.kbList === "youtube")
+                picker.kbIndex = idx;
+
         }
     }
 

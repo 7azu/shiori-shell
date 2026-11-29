@@ -646,6 +646,12 @@ Item {
                         const base = wheelScroll.running ? wheelScroll.to : list.contentY;
                         const firstRow = Math.round((base - list.originY) / list.rowStride);
                         root.scrollTo(list.originY + (firstRow - steps) * list.rowStride);
+                        // Hover is the selection: select the row under the resting cursor after the scroll
+                        // (headers cannot be selected, there the selection stays)
+                        const target = wheelScroll.running ? wheelScroll.to : list.contentY;
+                        const idx = list.indexAt(wheel.x, wheel.y + target);
+                        if (idx >= 0 && root.isEntry(idx))
+                            list.currentIndex = idx;
                     }
                 }
             }
