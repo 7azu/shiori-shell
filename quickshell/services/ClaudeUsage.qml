@@ -17,7 +17,7 @@ Singleton {
     property int sessions: 0
     property var ranges: ({})
     property var days: []
-    // Hidden bar icon (edit mode) = feature off: no polling at all
+    // Hidden bar icon (settings) = feature off: no polling at all
     readonly property bool featureOn: BarIcons.shown("claude") && AiUsageState.isInstalled("claude")
     readonly property bool active: featureOn && AiUsageState.selectedKey === "claude"
     readonly property bool dropdownOpen: active && DropdownState.current === "claude"
@@ -115,7 +115,7 @@ Singleton {
         else
             limitRetry.stop();
     }
-    // Shown again in edit mode: fetch right away instead of waiting for the next timer
+    // Shown again in the settings: fetch right away instead of waiting for the next timer
     onFeatureOnChanged: {
         if (featureOn)
             refresh();

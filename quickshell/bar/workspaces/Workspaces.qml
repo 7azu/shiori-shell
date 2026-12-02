@@ -129,11 +129,32 @@ Item {
     // The media icon is in the candidate list of the app icons (one source): changes once to the target
     readonly property string mediaIconPath: mediaSvg(iconPalB)
     readonly property bool tabletWorkspaceFocused: Hyprland.focusedMonitor?.activeWorkspace?.id === tabletWorkspaceId
-    // Edit mode of the bar (middle click on the logo), set by MainBar
-    property bool editMode: false
-    // Tablet including the separator can be hidden in edit mode (BarIcons ID "tablet"). If you are
-    // on the tablet workspace right now, it stays visible: otherwise the active workspace would have no tile
-    readonly property bool tabletShown: editMode || BarIcons.shown("tablet") || tabletWorkspaceFocused
+    // Crowded bar with the icons open (bar/BarFold.qml), set by MainBar: only the active workspace keeps its
+    // tile (WorkspaceRow, keepK), a click on it asks for the workspaces back (unfoldRequested)
+    property bool folded: false
+    property real foldK: folded ? 1 : 0
+    signal unfoldRequested()
+
+    Behavior on foldK {
+        NumberAnimation {
+            duration: 450
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.anim.curves.inOutSoft
+            onRunningChanged: workspaceWidget.appearing += running ? 1 : -1
+        }
+
+    }
+    // Tablet including the separator can be switched off on the Bar page of the settings (BarIcons ID "tablet").
+    // If you are on the tablet workspace right now, it stays visible: otherwise the active workspace would have no tile
+    readonly property bool tabletWanted: BarIcons.shown("tablet") || tabletWorkspaceFocused
+    readonly property bool tabletShown: tabletWorkspaceFocused || (tabletWanted && !folded)
+    // Width with every workspace open (BarFold decides by it, not by the folded width): the frame (bg), the
+    // row's padding, 35 per tile and tablet + separator
+    readonly property real fullWidth: 16 + 20 + 35 * Hyprland.workspaces.values.filter((w) => {
+        return w.id !== tabletWorkspaceId;
+    }).length + (tabletWanted ? 48 : 0)
+    // Width folded: frame, the narrow padding and the one tile (the tablet brings its separator)
+    readonly property real foldedWidth: 16 + 8 + (tabletWorkspaceFocused ? 48 : 35)
     // 0..1 soft: tablet + separator grow/shrink like an appearing workspace (appearK)
     property real tabletK: tabletShown ? 1 : 0
 
@@ -183,7 +204,7 @@ Item {
     // row layout did not apply both in the same tick, the active icon trembled (measured ~0.5 px).
     readonly property int focusedId: Hyprland.focusedMonitor?.activeWorkspace?.id ?? -1
     property real evenK: evenSpacing ? 1 : 0
-    readonly property real gapShift: focusedHere ? 10 * (1 - evenK) : 0
+    readonly property real gapShift: focusedHere ? 10 * (1 - evenK) * (1 - foldK) : 0
 
     Behavior on evenK {
         NumberAnimation {
@@ -671,9 +692,9 @@ Item {
 
             anchors.centerIn: parent
             spacing: 0
-            // Fixed margin for the tiles pushed outward (see gapShift)
-            leftPadding: 10
-            rightPadding: 10
+            // Fixed margin for the tiles pushed outward (see gapShift); folded there are none
+            leftPadding: 10 - 6 * workspaceWidget.foldK
+            rightPadding: 10 - 6 * workspaceWidget.foldK
 
             // Mouse position for the dock magnification; on leaving it stays,
             // so the effect fades out in place

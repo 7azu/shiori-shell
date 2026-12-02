@@ -17,7 +17,6 @@ Workspaces 1.0 workspaces/Workspaces.qml
 SyncToggle 1.0 SyncToggle.qml
 CalendarPanel 1.0 CalendarPanel.qml
 MonitorPanel 1.0 MonitorPanel.qml
-EditBadge 1.0 EditBadge.qml
 DrawerSlot 1.0 DrawerSlot.qml
 BarDrawer 1.0 BarDrawer.qml
 BarIconGroup 1.0 BarIconGroup.qml
@@ -28,3 +27,5 @@ TrayDrawer 1.0 TrayDrawer.qml
 TrayContextMenu 1.0 TrayContextMenu.qml
 WeatherGlyph 1.0 WeatherGlyph.qml
 WeatherColumn 1.0 WeatherColumn.qml
+BarFold 1.0 BarFold.qml
+BarFoldButton 1.0 BarFoldButton.qml

@@ -59,8 +59,11 @@ Change the wallpaper, and the bar, terminals, editor, GTK and Qt apps and a few 
   which stops the automatic lock for a while
 - Calendar (a click on the clock) with the weather: now, the next days, and the day you select
 - The logo on the left: a click opens the drawer with the pickers. Icons are switched on and off in
-  the settings (a hidden icon also turns its feature off) and dragged into another order after "Arrange
-  icons" there, or a middle click on the logo.
+  the settings (a hidden icon also turns its feature off) and dragged into another order there by the
+  lines at the left of each row.
+- On a narrow monitor the bar makes room by itself: the workspaces move aside, and if that is not
+  enough the icons on the right fold into one button and take turns with the workspaces (the open
+  drawer takes its turn too).
 
 **Pickers** (full-screen, keyboard first)
 - App launcher and task manager. The launcher's search also finds shell actions (night light, lock, Wi-Fi …)

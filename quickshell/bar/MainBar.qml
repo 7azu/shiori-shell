@@ -10,8 +10,6 @@ import Quickshell.Wayland
 PanelWindow {
     id: panelWindow
 
-    // For EditBadge (bar/EditBadge.qml): commit a still pending order before a new drag
-    property alias commitTimer: commitTimer
     property bool calendarOpen: false
     property bool monitorsOpen: false
     property bool trayOpen: false
@@ -35,10 +33,6 @@ PanelWindow {
     readonly property real barSlideY: startupDone ? -(1 - barSlide) * (shapeH + 28) : 0
     property real morph: panelOpen ? 1 : 0
     property bool drawerOpen: false
-    // Edit mode (middle click on the logo, or "Arrange icons" in the settings): all icons visible, click = on/off
-    property bool editMode: false
-    property real editReveal: editMode ? 1 : 0
-    property bool drawerWasOpen: false
     // Resting on the logo opens the picker drawer a crack (logoPeek): the first icons show faintly
     // 0 = closed, 1 = open. Opening springs a little past 1 and settles (iOS-like), closing eases out
     // softly: two animations started in onDrawerOpenChanged (revealOpenAnim / revealCloseAnim)
@@ -81,7 +75,7 @@ PanelWindow {
     // the logo (otherwise closing the drawer would leave it half open under the mouse).
     property bool logoPeek: false
     property bool logoPeekBlocked: false
-    readonly property bool logoPeekWanted: archHover.hovered && !logoPeekBlocked && !drawerOpen && !editMode && !panelOpen && BarState.barVisible
+    readonly property bool logoPeekWanted: archHover.hovered && !logoPeekBlocked && !drawerOpen && !panelOpen && BarState.barVisible
     onLogoPeekWantedChanged: {
         if (logoPeekWanted) {
             logoPeekTimer.restart();
@@ -105,6 +99,8 @@ PanelWindow {
     readonly property real barMinWidth: 1000
     readonly property real screenW: panelWindow.width > 0 ? panelWindow.width : screen.width
     readonly property real barWidth: Math.min(screenW, Math.max(barMinWidth, Math.round(screenW * barRatio)))
+    // Crowded bar: workspaces and icon group take turns (bar/BarFold.qml)
+    readonly property var fold: barFold
     // The calendar is a small board of cards: clock and month on the left (calMonthWidth), with the
     // weather turned on a column of weather cards beside them (calSideWidth)
     readonly property real calMonthWidth: 468
@@ -189,15 +185,6 @@ PanelWindow {
     readonly property var prevWeekNumbers: buildWeekNumbers(prevYear, prevMonth)
     property int slideDir: 1
     property real slideT: 1
-    // ==== Dragging in edit mode ====
-    // While dragging only a preview (neighbors glide to their new places by offset),
-    // the real order is only applied after release -> the mouse grab is kept.
-    property var editBadges: ({
-    })
-    property var dragOrder: []
-    property string dragGroup: ""
-    // true while the order is applied: offsets jump to 0 without animation
-    property bool reorderSnap: false
 
     // 0..1 with soft ends (smoothstep): fades and sizes that start and stop without a kink
     function smooth01(x) {
@@ -285,30 +272,7 @@ PanelWindow {
         NotificationState.close();
     }
 
-    // When entering, open the drawer; when leaving, restore the previous state
-    function setEditMode(on) {
-        if (on === editMode)
-            return ;
-
-        if (on) {
-            closePanels();
-            if (DropdownState.hoveredIcon !== "")
-                DropdownState.leave(DropdownState.hoveredIcon);
-
-            drawerWasOpen = drawerOpen;
-            drawerOpen = true;
-        } else {
-            drawerOpen = drawerWasOpen;
-        }
-        editMode = on;
-    }
-
-    // In edit mode all icons are visible (hidden ones dimmed)
-    function iconShown(id) {
-        return editMode || BarIcons.shown(id);
-    }
-
-    // ==== Order of the icons (edit mode: changeable by dragging, see BarIcons) ====
+    // ==== Order of the icons (set on the Bar page of the settings, see BarIcons) ====
     function groupIds(group) {
         return group === "left" ? ["clipboard", "trash", "bluetooth", "wifi", "apps", "media", "monitor", "ja"] : ["sync", "claude", "vpn", "audio", "stats", "screen", "battery"];
     }
@@ -355,46 +319,6 @@ PanelWindow {
         // Lay out right away: an icon that is still hidden here (Bluetooth before the adapter reports in)
         // and turns visible before the Row's next layout pass keeps its space but is never drawn.
         row.forceLayout();
-    }
-
-    function dragTo(group, id, px) {
-        const ids = dragOrder.length > 0 ? dragOrder : BarIcons.orderOf(group, groupIds(group));
-        const items = groupItems(group);
-        const others = ids.filter((o) => {
-            return o !== id;
-        });
-        // Sort in before the first visible neighbor whose (preview) center lies to the right of the pointer
-        let at = others.length;
-        for (let i = 0; i < others.length; i++) {
-            const it = items[others[i]];
-            const b = editBadges[others[i]];
-            const cx = it.x + (b ? b.previewDx : 0) + it.width / 2;
-            if (it.visible && px < cx) {
-                at = i;
-                break;
-            }
-        }
-        const next = others.slice(0, at).concat([id], others.slice(at));
-        dragGroup = group;
-        dragOrder = next;
-        // Target positions as the Row would lay them out
-        const row = items[id].parent;
-        let x = row.leftPadding || 0;
-        for (let i = 0; i < next.length; i++) {
-            const it = items[next[i]];
-            const b = editBadges[next[i]];
-            if (!it.visible)
-                continue;
-
-            if (b)
-                b.previewDx = x - it.x;
-
-            x += it.width + row.spacing;
-        }
-    }
-
-    function finishDrag() {
-        commitTimer.restart();
     }
 
     // The drawer fades its icons in staggered, in the current order
@@ -541,7 +465,7 @@ PanelWindow {
     implicitHeight: surfaceH
     color: "transparent"
     exclusiveZone: BarState.barVisible ? barHeight : 0
-    WlrLayershell.keyboardFocus: (panelOpen || editMode) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: panelOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     onCalendarOpenChanged: {
         if (calendarOpen) {
             if (PickerManager.isOpen("apps"))
@@ -643,13 +567,6 @@ PanelWindow {
         onCleared: panelWindow.closePanels()
     }
 
-    // A click outside the bar ends edit mode
-    HyprlandFocusGrab {
-        windows: [panelWindow]
-        active: panelWindow.editMode
-        onCleared: panelWindow.setEditMode(false)
-    }
-
     Timer {
         id: monCloseTimer
 
@@ -683,7 +600,6 @@ PanelWindow {
                 panelWindow.calendarOpen = false;
                 panelWindow.monitorsOpen = false;
                 panelWindow.trayOpen = false;
-                panelWindow.setEditMode(false);
                 panelWindow.panelKind = "notifications";
                 if (PickerManager.isOpen("apps"))
                     PickerManager.close();
@@ -699,27 +615,6 @@ PanelWindow {
         }
 
         target: NotificationState
-    }
-
-    // "Arrange icons" in the settings: a moment later, once the settings window has given the keyboard back
-    // (edit mode ends when the focus leaves the bar)
-    Connections {
-        function onEditRequested() {
-            editStartTimer.restart();
-        }
-
-        target: BarState
-    }
-
-    Timer {
-        id: editStartTimer
-
-        interval: 350
-        onTriggered: {
-            if (BarState.barVisible)
-                panelWindow.setEditMode(true);
-
-        }
     }
 
     // Tray by shortcut or from the launcher (the bar has to be there for it)
@@ -770,32 +665,10 @@ PanelWindow {
         target: BarIcons
     }
 
-    // After snapping in (animation of the released icon) apply the order.
-    // Re-attaching and resetting the offsets happen in the same frame -> no jump.
-    Timer {
-        id: commitTimer
-
-        interval: 270
-        onTriggered: {
-            if (panelWindow.dragGroup === "")
-                return ;
-
-            panelWindow.reorderSnap = true;
-            BarIcons.setOrder(panelWindow.dragGroup, panelWindow.dragOrder, true);
-            for (const id in panelWindow.editBadges) panelWindow.editBadges[id].previewDx = 0
-            panelWindow.dragOrder = [];
-            panelWindow.dragGroup = "";
-            Qt.callLater(() => {
-                panelWindow.reorderSnap = false;
-            });
-        }
-    }
-
     Connections {
         function onBarVisibleChanged() {
             if (!BarState.barVisible) {
                 panelWindow.closePanels();
-                panelWindow.setEditMode(false);
                 if (PickerManager.isOpen("apps"))
                     PickerManager.close();
 
@@ -970,9 +843,32 @@ PanelWindow {
                 height: panelWindow.barHeight
 
                 Item {
+                    id: barContent
+
                     anchors.fill: parent
                     anchors.leftMargin: 35
                     anchors.rightMargin: 35
+
+                    // Measures the three parts fully open and decides whether they take turns
+                    BarFold {
+                        id: barFold
+
+                        mainBar: panelWindow
+                        // Sums of widths, not x positions: a Row places its children only in a later pass,
+                        // mixed old and new values would make the decision flicker.
+                        // Left: everything before the window title, without the picker drawer (it has its own turn)
+                        leftNeed: archBtn.width + drawerGap.width + settingsBtn.width + gearGap.width + trayDrawer.width
+                        centerNeed: workspacesModule.fullWidth
+                        centerFolded: workspacesModule.foldedWidth
+                        // Right: icon group open (or folded), clock, power
+                        rightNeed: rightRest + iconGroup.fullWidth
+                        rightFolded: rightRest + iconGroup.foldedWidth
+                        available: barContent.width
+                        drawerOpen: panelWindow.drawerOpen
+                        drawerNeed: drawer.fullWidth
+
+                        readonly property real rightRest: (iconGroup.visible ? rightRow.spacing : 0) + barClock.width + rightRow.anchors.rightMargin + powerBtn.width
+                    }
 
                     Row {
                         id: leftRow
@@ -1004,9 +900,9 @@ PanelWindow {
                                 verticalAlignment: Text.AlignTop
                                 text: "󰣇"
                                 font.pixelSize: 24
-                                color: (archHover.hovered || panelWindow.drawerOpen || panelWindow.editMode) ? WalColors.color4 : WalColors.color2
+                                color: (archHover.hovered || panelWindow.drawerOpen) ? WalColors.color4 : WalColors.color2
                                 // The picker drawer turns it (a hint of that while peeking)
-                                rotation: panelWindow.editMode ? 180 : (panelWindow.drawerOpen ? 90 : (panelWindow.logoPeek ? 15 : 0))
+                                rotation: panelWindow.drawerOpen ? 90 : (panelWindow.logoPeek ? 15 : 0)
                                 scale: archHover.hovered ? 1.1 : 1
                                 transformOrigin: Item.Center
 
@@ -1070,20 +966,13 @@ PanelWindow {
                                 // Fixed size: the button narrows under the stack
                                 width: 30
                                 height: parent.height
-                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                                 cursorShape: Qt.PointingHandCursor
-                                // Left = drawer with the pickers, middle = edit mode (any click ends it again).
-                                // The tray programs stand right of the gear (TrayDrawer).
-                                onClicked: (mouse) => {
+                                // Drawer with the pickers. The tray programs stand right of the gear (TrayDrawer).
+                                // Which icons show and in which order: Bar page of the settings (BarIcons)
+                                onClicked: {
                                     panelWindow.logoPeekBlocked = true;
-                                    if (panelWindow.editMode) {
-                                        panelWindow.setEditMode(false);
-                                    } else if (mouse.button === Qt.MiddleButton) {
-                                        panelWindow.setEditMode(true);
-                                    } else {
-                                        TrayState.closeMenu();
-                                        panelWindow.drawerOpen = !panelWindow.drawerOpen;
-                                    }
+                                    TrayState.closeMenu();
+                                    panelWindow.drawerOpen = !panelWindow.drawerOpen;
                                 }
                             }
 
@@ -1108,18 +997,16 @@ PanelWindow {
                             id: settingsBtn
 
                             height: Theme.px(32)
-                            enabled: panelWindow.iconShown("settings")
-                            reveal: BarIcons.shown("settings") ? 1 : panelWindow.editReveal
+                            enabled: BarIcons.shown("settings")
+                            reveal: BarIcons.shown("settings") ? 1 : 0
 
                             // Only on/off (group empty = not movable)
-                            EditBadge {
-                                mainBar: panelWindow
-                                iconId: "settings"
-                            }
 
                         }
 
                         Item {
+                            id: gearGap
+
                             // Gap after the gear, the same as before it: there the empty margin of the logo
                             // button (drawer closed) or the room after the drawer pill (open: its row's
                             // rightPadding 16 - leftPadding 6) belongs to the visible spacing. Before the window
@@ -1132,10 +1019,14 @@ PanelWindow {
 
                         // The tray programs, always in view (click = bring up, right-click = Open/Exit menu)
                         TrayDrawer {
+                            id: trayDrawer
+
                             mainBar: panelWindow
                         }
 
                         ActiveWindow {
+                            id: activeWin
+
                             width: Math.max(0, Math.min(implicitWidth, 200, workspacesModule.x - x - Theme.gapSmall))
                         }
 
@@ -1144,19 +1035,27 @@ PanelWindow {
                     // Centered, but positioned by hand: while a workspace fades in/out the module grows.
                     // anchors.centerIn rounds every frame to whole pixels then, the module (and the kanji in it)
                     // jumped back and forth. At rest still on whole pixels (sharp)
+                    // Where the middle is too tight it moves aside just as far as it has to (minX/maxX: the left
+                    // part with room for the title, the right row); when even that is not enough, BarFold folds.
                     Workspaces {
                         id: workspacesModule
 
                         readonly property real centerX: (parent.width - width) / 2
+                        // Left limit: the room of the title, or the drawer as far as it is open right now
+                        readonly property real minX: barFold.leftNeed + Math.max(barFold.titleRoom, drawer.width) + barFold.gap
+                        readonly property real maxX: rightRow.x - barFold.gap - width
+                        readonly property real placeX: Math.min(maxX, Math.max(minX, centerX))
 
-                        // The tray icon can be hidden in edit mode (see Workspaces.tabletShown)
-                        editMode: panelWindow.editMode
+                        folded: barFold.workspacesFolded
+                        onUnfoldRequested: barFold.openWorkspaces()
 
-                        x: appearing > 0 ? centerX : Math.round(centerX)
+                        x: appearing > 0 || iconGroup.folding ? placeX : Math.round(placeX)
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
                     Row {
+                        id: rightRow
+
                         // The spacing to the power icon fades in/out with it (hidden: the clock at the far right)
                         anchors.right: powerBtn.left
                         anchors.rightMargin: Math.round(40 * BarState.density) * powerBtn.reveal
@@ -1171,6 +1070,8 @@ PanelWindow {
                         }
 
                         Clock {
+                            id: barClock
+
                             onClicked: panelWindow.toggleCalendar()
                         }
 
@@ -1183,14 +1084,10 @@ PanelWindow {
 
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        enabled: panelWindow.iconShown("power")
-                        reveal: BarIcons.shown("power") ? 1 : panelWindow.editReveal
+                        enabled: BarIcons.shown("power")
+                        reveal: BarIcons.shown("power") ? 1 : 0
 
                         // Only on/off (group empty = not movable)
-                        EditBadge {
-                            mainBar: panelWindow
-                            iconId: "power"
-                        }
 
                     }
 
@@ -1296,12 +1193,6 @@ PanelWindow {
         onFinished: panelWindow.kindFrom = ""
     }
 
-    Behavior on editReveal {
-        NumberAnimation {
-            duration: Appearance.anim.durations.slow
-            easing.type: Easing.OutCubic
-        }
-    }
 
     // Comes right away (a longer rest felt sluggish); only a very quick pass over the logo shows nothing
     Timer {

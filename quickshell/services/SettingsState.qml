@@ -15,6 +15,8 @@ import Quickshell.Io
 //   addon:<name>      read only, what services/Addons found
 //   keys:<name>       a keybinding (services/Keybinds; the keys go to settings.json, Hyprland reloads)
 // A page with local: true holds values of this machine only (they are not synced), the head says so.
+// A group with order: "<bar group>" lists bar icons (bar:<id> rows): they stand in the bar's order and can be
+// dragged by the grip on the left (orderedRows, moveRow; services/BarIcons keeps the order).
 // Every change is written at once (there is no Save button) and remembered for Undo.
 Singleton {
     id: root
@@ -447,7 +449,7 @@ Singleton {
         "group": 0,
         "name": "Bar & Features",
         "seal": "帯",
-        "blurb": "Every icon is a feature. Off removes the icon and stops what it polls in the background.",
+        "blurb": "Every icon is a feature. Off removes the icon and stops what it polls in the background. Drag the lines on the left to change the order.",
         "file": "bar",
         "local": true,
         "groups": [{
@@ -458,22 +460,18 @@ Singleton {
                 "desc": "There is always exactly one bar. This is where it lives.",
                 "type": "choice",
                 "options": "screens"
-            }, {
-                "key": "",
-                "label": "Arrange icons",
-                "desc": "Closes this window and lets you drag the icons in the bar itself. A click anywhere else ends it. A middle click on the logo does the same.",
-                "type": "link",
-                "action": "arrange"
             }]
         }, {
             "title": "Drawer, left",
+            "order": "left",
             "rows": [feature("clipboard", "Clipboard history", "Copied text and images.", ["cliphist"]), feature("trash", "Trash", "Deleted files, to restore or empty.", []), feature("bluetooth", "Bluetooth", "Devices around you.", ["bluetoothctl"]), feature("wifi", "Wi-Fi", "Networks around you.", ["nmcli"]), feature("apps", "App launcher", "Start apps from the bar.", []), feature("media", "Media picker", "Add-on, only present with the media add-on.", ["mpv"]), feature("monitor", "Monitors", "Move the bar to another monitor.", []), feature("ja", "Language tool", "Listen, read and keep track in the languages you learn.", ["mpv", "yt-dlp"])]
         }, {
             "title": "Status, right",
+            "order": "right",
             "rows": [feature("sync", "Sync", "Git folders, cloud drives and your own sync commands.", []), feature("claude", "AI usage", "Limits and tokens of Claude Code and Codex.", []), feature("vpn", "VPN", "Connection, location and throughput.", ["nmcli"]), feature("audio", "Audio", "What is playing, volume and outputs.", []), feature("stats", "System stats", "Processor, graphics, memory and disk.", []), feature("screen", "Screen", "Night light and keep awake.", []), feature("battery", "Battery", "Charge and power.", ["upower"])]
         }, {
             "title": "Fixed places",
-            "rows": [feature("tray", "Tray", "The programs that keep running in the background (Steam, chat apps) as icons right of the gear. Click one to bring it up, right-click it for its menu.", []), feature("settings", "Settings", "The gear next to the logo that opens this window. Super + , works without it.", []), feature("power", "Power menu", "At the far right: shut down, reboot, lock, log out.", [])]
+            "rows": [feature("tray", "Tray", "The programs that keep running in the background (Steam, chat apps) as icons right of the gear. Click one to bring it up, right-click it for its menu.", []), feature("settings", "Settings", "The gear next to the logo that opens this window. Super + , works without it.", []), feature("tablet", "Tablet workspace", "The drawing tablet tile at the end of the workspaces. It stays while you are on that workspace.", []), feature("power", "Power menu", "At the far right: shut down, reboot, lock, log out.", [])]
         }]
     }, {
         // The rows come from Hyprland's config at run time: groupsOf() asks services/Keybinds
@@ -649,14 +647,40 @@ Singleton {
         open = false;
     }
 
-    // A row that does something instead of holding a value (type "link" with "action")
+    // A row that does something instead of holding a value (type "link" with "action"); none at the moment
     function run(action) {
-        switch (action) {
-        case "arrange":
-            close();
-            BarState.editRequested();
-            break;
-        }
+    }
+
+    // ---- ordered groups (order: "<bar group>") ----
+    // The rows in the bar's order. Reads BarIcons.order, so a binding that calls it follows a change
+    function orderedRows(group, rows) {
+        if (!group.order)
+            return rows;
+
+        const order = BarIcons.orderOf(group.order, group.rows.map((r) => {
+            return nameOf(r.key);
+        }));
+        return rows.slice().sort((a, b) => {
+            return order.indexOf(nameOf(a.key)) - order.indexOf(nameOf(b.key));
+        });
+    }
+
+    // Move one of the shown rows (shownIds = the rows on screen, in order) from one place to another. Rows
+    // that are not shown (an add-on that is missing) keep their place in the saved order
+    function moveRow(group, shownIds, from, to) {
+        if (!group.order || from === to)
+            return ;
+
+        const next = shownIds.slice();
+        const moved = next.splice(from, 1)[0];
+        next.splice(to, 0, moved);
+        const full = BarIcons.orderOf(group.order, group.rows.map((r) => {
+            return nameOf(r.key);
+        }));
+        let k = 0;
+        BarIcons.setOrder(group.order, full.map((id) => {
+            return shownIds.indexOf(id) >= 0 ? next[k++] : id;
+        }), true);
     }
 
     function rowByKey(key) {

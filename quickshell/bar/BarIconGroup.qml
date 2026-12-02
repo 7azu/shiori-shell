@@ -3,6 +3,7 @@ import QtQuick
 
 // Icon group on the right (sync, Claude, VPN, audio, stats, screen, battery) with a shared pill: hover opens the icon's
 // dropdown. The power icon has none and therefore stands on its own at the far right (MainBar.qml, after the clock).
+// Crowded bar (BarFold): the icons fold into foldBtn at the start of the group, a click opens them again.
 // Part of MainBar.qml (mainBar = core).
 Item {
     id: iconGroup
@@ -16,22 +17,36 @@ Item {
     property alias syBtn: syBtn
     property alias scBtn: scBtn
     property int hoveredIndex: -1
-    // Index = position in dropdownIds (fixed, independent of the order in the bar)
-    readonly property var icons: [atBtn, stBtn, vpnBtn, clBtn, batBtn, syBtn, scBtn]
-    readonly property var dropdownIds: ["audio", "stats", "vpn", "claude", "battery", "sync", "screen"]
+    // Index = position in dropdownIds (fixed, independent of the order in the bar). The fold button is last,
+    // "fold" opens no dropdown (onHoveredIdChanged)
+    readonly property var icons: [atBtn, stBtn, vpnBtn, clBtn, batBtn, syBtn, scBtn, foldBtn]
+    readonly property var dropdownIds: ["audio", "stats", "vpn", "claude", "battery", "sync", "screen", "fold"]
     readonly property real reveal: Math.max(syBtn.reveal, clBtn.reveal, vpnBtn.reveal, atBtn.reveal, stBtn.reveal, batBtn.reveal, scBtn.reveal)
+    // 0..1: folded into foldBtn (BarFold.iconsFolded), soft like a workspace growing in/out
+    property real foldK: mainBar.fold.iconsFolded ? 1 : 0
+    readonly property bool folding: foldAnim.running
+    readonly property real hoverPad: Math.round(28 * BarState.density) - innerRow.itemGap
+    // Width with all icons open: BarFold decides by it, not by the folded width
+    // Width folded: only the fold button with the group's padding
+    readonly property real foldedWidth: (foldBtn.contentWidth + Math.round(foldBtn.padding * BarState.density) + innerRow.itemGap + hoverPad) * reveal
+    readonly property real fullWidth: syBtn.fullWidth + clBtn.fullWidth + vpnBtn.fullWidth + atBtn.fullWidth + stBtn.fullWidth + batBtn.fullWidth + scBtn.fullWidth + hoverPad * reveal
     readonly property real pillWidth: Math.round(18 + 16 * BarState.density)
     readonly property int lockedIndex: dropdownIds.indexOf(DropdownState.current)
     readonly property string hoveredId: hoveredIndex >= 0 ? dropdownIds[hoveredIndex] : ""
     readonly property int effectiveIndex: hoveredIndex >= 0 ? hoveredIndex : lockedIndex
     readonly property bool focused: effectiveIndex >= 0
+    // x of an icon in the group: the fold button stands before the row, not in it
+    function iconX(c) {
+        return c === foldBtn ? foldBtn.x : innerRow.x + c.x;
+    }
+
     function pillGeometry(index) {
         const icon = icons[index];
         if (!icon)
             return {x: 0, width: width};
 
         const w = icon.visible ? Math.max(pillWidth, icon.buttonWidth + icon.pillExtra) : pillWidth;
-        return {x: innerRow.x + icon.x + (icon.width - w) / 2, width: w};
+        return {x: iconX(icon) + (icon.width - w) / 2, width: w};
     }
 
     function iconCenterX(i) {
@@ -39,23 +54,30 @@ Item {
         if (!c)
             return 0;
 
-        return iconGroup.mapToItem(null, innerRow.x + c.x + c.width / 2, 0).x;
+        return iconGroup.mapToItem(null, iconX(c) + c.width / 2, 0).x;
     }
 
     anchors.verticalCenter: parent.verticalCenter
     height: parent.height
     // The first and last tile each bring half a spacing.
-    width: innerRow.implicitWidth + (Math.round(28 * BarState.density) - innerRow.itemGap) * reveal
+    width: foldBtn.width + innerRow.implicitWidth + hoverPad * reveal
     visible: reveal > 0
     onHoveredIdChanged: {
-        // No dropdowns in edit mode
-        if (mainBar.editMode)
-            return ;
-
-        if (hoveredId !== "")
+        if (hoveredId !== "" && hoveredId !== "fold")
             DropdownState.enter(hoveredId, iconCenterX(hoveredIndex));
         else
             DropdownState.leave(DropdownState.hoveredIcon);
+    }
+
+    Behavior on foldK {
+        NumberAnimation {
+            id: foldAnim
+
+            duration: 450
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.anim.curves.inOutSoft
+        }
+
     }
 
     Rectangle {
@@ -115,12 +137,21 @@ Item {
 
     }
 
+    BarFoldButton {
+        id: foldBtn
+
+        x: iconGroup.hoverPad * iconGroup.reveal / 2
+        reveal: iconGroup.foldK * iconGroup.reveal
+        itemGap: innerRow.itemGap
+        onClicked: iconGroup.mainBar.fold.openIcons()
+    }
+
     Row {
         id: innerRow
 
         readonly property real itemGap: Math.round(10 * BarState.density)
 
-        anchors.centerIn: parent
+        x: foldBtn.x + foldBtn.width
         height: parent.height
         Component.onCompleted: Qt.callLater(() => {
             return mainBar.applyOrder("right");
@@ -130,105 +161,70 @@ Item {
             id: syBtn
 
             // Only with sync entries in the settings (services/SyncState)
-            enabled: SyncState.hasEntries && mainBar.iconShown("sync")
-            reveal: !SyncState.hasEntries ? 0 : (BarIcons.shown("sync") ? 1 : mainBar.editReveal)
+            enabled: SyncState.hasEntries && BarIcons.shown("sync")
+            reveal: !SyncState.hasEntries ? 0 : (BarIcons.shown("sync") ? 1 : 0)
             itemGap: innerRow.itemGap
-
-            EditBadge {
-                mainBar: iconGroup.mainBar
-                iconId: "sync"
-                group: "right"
-            }
+            fold: iconGroup.foldK
 
         }
 
         AiUsageToggle {
             id: clBtn
 
-            enabled: mainBar.iconShown("claude")
-            reveal: BarIcons.shown("claude") ? 1 : mainBar.editReveal
+            enabled: BarIcons.shown("claude")
+            reveal: BarIcons.shown("claude") ? 1 : 0
             itemGap: innerRow.itemGap
-
-            EditBadge {
-                mainBar: iconGroup.mainBar
-                iconId: "claude"
-                group: "right"
-            }
+            fold: iconGroup.foldK
 
         }
 
         VpnToggle {
             id: vpnBtn
 
-            enabled: mainBar.iconShown("vpn")
-            reveal: BarIcons.shown("vpn") ? 1 : mainBar.editReveal
+            enabled: BarIcons.shown("vpn")
+            reveal: BarIcons.shown("vpn") ? 1 : 0
             itemGap: innerRow.itemGap
-
-            EditBadge {
-                mainBar: iconGroup.mainBar
-                iconId: "vpn"
-                group: "right"
-            }
+            fold: iconGroup.foldK
 
         }
 
         AudioToggle {
             id: atBtn
 
-            enabled: mainBar.iconShown("audio")
-            reveal: BarIcons.shown("audio") ? 1 : mainBar.editReveal
+            enabled: BarIcons.shown("audio")
+            reveal: BarIcons.shown("audio") ? 1 : 0
             itemGap: innerRow.itemGap
-
-            EditBadge {
-                mainBar: iconGroup.mainBar
-                iconId: "audio"
-                group: "right"
-            }
+            fold: iconGroup.foldK
 
         }
 
         Stats {
             id: stBtn
 
-            enabled: mainBar.iconShown("stats")
-            reveal: BarIcons.shown("stats") ? 1 : mainBar.editReveal
+            enabled: BarIcons.shown("stats")
+            reveal: BarIcons.shown("stats") ? 1 : 0
             itemGap: innerRow.itemGap
-
-            EditBadge {
-                mainBar: iconGroup.mainBar
-                iconId: "stats"
-                group: "right"
-            }
+            fold: iconGroup.foldK
 
         }
 
         ScreenToggle {
             id: scBtn
 
-            enabled: mainBar.iconShown("screen")
-            reveal: BarIcons.shown("screen") ? 1 : mainBar.editReveal
+            enabled: BarIcons.shown("screen")
+            reveal: BarIcons.shown("screen") ? 1 : 0
             itemGap: innerRow.itemGap
-
-            EditBadge {
-                mainBar: iconGroup.mainBar
-                iconId: "screen"
-                group: "right"
-            }
+            fold: iconGroup.foldK
 
         }
 
         BatteryToggle {
             id: batBtn
 
-            enabled: mainBar.iconShown("battery")
-            reveal: BarIcons.shown("battery") ? 1 : mainBar.editReveal
+            enabled: BarIcons.shown("battery")
+            reveal: BarIcons.shown("battery") ? 1 : 0
             itemGap: innerRow.itemGap
-
-            EditBadge {
-                mainBar: iconGroup.mainBar
-                iconId: "battery"
-                group: "right"
-            }
+            fold: iconGroup.foldK
 
         }
 
@@ -246,7 +242,7 @@ Item {
                 if (!c || !c.visible)
                     continue;
 
-                const cx = innerRow.x + c.x + c.sideGap;
+                const cx = iconGroup.iconX(c) + c.sideGap;
                 if (c.enabled && px >= cx && px <= cx + c.buttonWidth) {
                     found = i;
                     break;
@@ -260,6 +256,7 @@ Item {
             if (!hovered)
                 iconGroup.hoveredIndex = -1;
 
+            iconGroup.mainBar.fold.groupHovered = hovered;
         }
     }
 

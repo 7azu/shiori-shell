@@ -146,7 +146,11 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: (mouse) => {
-            if (mouse.button === Qt.LeftButton) {
+            if (mouse.button === Qt.LeftButton && ws.folded) {
+                // Folded bar with the tablet as the active workspace: it stands for all of them (WorkspaceRow)
+                ws.unfoldRequested();
+                mouse.accepted = true;
+            } else if (mouse.button === Qt.LeftButton) {
                 ws.clickedWhileHovered = true;
                 ws.focusWorkspace(ws.tabletWorkspaceId);
                 mouse.accepted = true;
@@ -155,84 +159,6 @@ Item {
                 mouse.accepted = true;
             }
         }
-    }
-
-    // Edit mode: click = tablet on/off. Same look as the EditBadge of the other
-    // bar icons (MainBar), which cannot be used here: it depends on the reordering there
-    // and would replace the tablet's own offset (transform)
-    MouseArea {
-        id: tabletEdit
-
-        readonly property bool on: BarIcons.shown("tablet")
-        // Own soft values for on/off and press: directly on opacity/scale the
-        // Behaviors would restart on every frame of growing (tabletK) and lag behind
-        property real dimK: on ? 0 : 1
-        property real pressK: pressed ? 0.8 : 1
-
-        Behavior on dimK {
-            NumberAnimation {
-                duration: 160
-            }
-
-        }
-
-        Behavior on pressK {
-            NumberAnimation {
-                duration: 140
-                easing.type: Easing.OutBack
-            }
-
-        }
-
-        anchors.fill: parent
-        z: 200
-        visible: ws.editMode
-        acceptedButtons: Qt.LeftButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: BarIcons.toggle("tablet")
-
-        // Grows with the tablet (tabletK), otherwise it stuck out over the separator while fading in
-        Rectangle {
-            anchors.centerIn: parent
-            width: 34
-            height: 32
-            radius: height / 2
-            color: WalColors.withAlpha(WalColors.color0, 0.7)
-            opacity: tabletEdit.dimK * ws.tabletK
-            scale: 0.5 + 0.5 * ws.tabletK
-
-        }
-
-        Rectangle {
-            x: parent.width - width
-            y: Math.max(0, (parent.height - 32) / 2)
-            width: 13
-            height: 13
-            radius: height / 2
-            color: tabletEdit.on ? WalColors.color4 : WalColors.color0
-            border.width: 1.2
-            border.color: tabletEdit.on ? WalColors.color4 : WalColors.withAlpha(WalColors.color7, 0.5)
-            opacity: ws.tabletK
-            scale: tabletEdit.pressK * ws.tabletK
-
-            Text {
-                anchors.centerIn: parent
-                text: tabletEdit.on ? "󰄬" : "󰅖"
-                color: tabletEdit.on ? WalColors.color0 : WalColors.withAlpha(WalColors.color7, 0.8)
-                font.family: Theme.font
-                font.pixelSize: 9
-                font.bold: true
-            }
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: 160
-                }
-
-            }
-
-        }
-
     }
 
 }

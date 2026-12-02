@@ -7,7 +7,7 @@ pragma Singleton
 Singleton {
     id: root
 
-    // Hidden bar icon (edit mode) = feature off: no polling at all
+    // Hidden bar icon (settings) = feature off: no polling at all
     readonly property bool active: BarIcons.shown("claude") && AiUsageState.isInstalled("codex") && AiUsageState.selectedKey === "codex"
     readonly property bool dropdownOpen: active && DropdownState.current === "claude"
     property bool ready: false

@@ -1,5 +1,5 @@
 // Which icons the bar shows and in which order
-// (edit mode, by a middle click on the logo or from the settings: click = on/off, drag = move).
+// (set on the Bar page of the settings: switch = on/off, drag the grip = move; SettingsState.moveRow).
 // File (created on the first change): ~/.config/quickshell-local/bar-icons.json
 //   { "hidden": ["media", "stats"], "order": { "left": ["apps", "clipboard"], "right": ["vpn", "claude"] } }
 
@@ -59,7 +59,7 @@ Singleton {
         return out;
     }
 
-    // persist = false while dragging (only reorder live), it is saved on release
+    // persist = false: only reorder live, without writing the file
     function setOrder(group, ids, persist) {
         const o = Object.assign({
         }, order);

@@ -29,6 +29,22 @@ Row {
             // 0..1: fading in/out when the workspace appears or disappears
             // (the width grows along, the neighbors move aside softly)
             property real appearK: 1
+            // 0..1: folded away while the bar is crowded (ws.folded), all but the active one. Same curve as
+            // appearK, so on a workspace change the old tile shrinks while the new one grows
+            property real keepK: ws.folded && !isFocused ? 0 : 1
+            readonly property real showK: appearK * keepK
+
+            Behavior on keepK {
+                NumberAnimation {
+                    id: keepAnim
+
+                    duration: 450
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.anim.curves.inOutSoft
+                    onRunningChanged: ws.appearing += running ? 1 : -1
+                }
+
+            }
 
             function animateAppear(k) {
                 appearAnim.stop();
@@ -92,7 +108,7 @@ Row {
             }
 
             visible: !isTabletWs
-            width: isTabletWs ? 0 : 35 * appearK
+            width: isTabletWs ? 0 : 35 * showK
             height: isTabletWs ? 0 : 40
             // Move the whole tile (also the click area)
             transform: Translate {
@@ -118,13 +134,17 @@ Row {
                 if (appearAnim.running)
                     ws.appearing--;
 
+                if (keepAnim.running)
+                    ws.appearing--;
+
             }
 
             Rectangle {
                 id: iconBg
 
-                opacity: wsDelegate.appearK
-                scale: 0.5 + 0.5 * wsDelegate.appearK
+                // Folded away: gone within the first 40 % (see BarIcon.opacity), the tile closes over the whole way
+                opacity: wsDelegate.appearK * Math.max(0, (wsDelegate.keepK - 0.6) / 0.4)
+                scale: 0.5 + 0.5 * wsDelegate.showK
 
                 // Fixed size: the active workspace only gets bigger by scaling
                 // (iconScale), so no geometry changes on a switch.
@@ -209,8 +229,8 @@ Row {
             MouseArea {
                 anchors.fill: parent
                 z: 100
-                // Disappearing workspace: no longer clickable
-                enabled: !wsDelegate.leaving
+                // Disappearing or folded away: no longer clickable
+                enabled: !wsDelegate.leaving && wsDelegate.keepK > 0.5
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
@@ -220,7 +240,11 @@ Row {
 
                 }
                 onClicked: (mouse) => {
-                    if (mouse.button === Qt.LeftButton) {
+                    if (mouse.button === Qt.LeftButton && ws.folded) {
+                        // Folded: the one tile stands for all workspaces, a click opens them
+                        ws.unfoldRequested();
+                        mouse.accepted = true;
+                    } else if (mouse.button === Qt.LeftButton) {
                         ws.clickedWhileHovered = true;
                         ws.focusWorkspace(wsDelegate.wsId);
                         mouse.accepted = true;

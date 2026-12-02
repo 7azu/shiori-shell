@@ -14,6 +14,8 @@ import Quickshell
 //   width: ColorPick).
 //   A number row with "switch": "<key>" gets an on/off switch beside it (stored under that key, default
 //   on); off greys the number out.
+// Rows of an ordered group (bar icons, SettingsState.orderedRows) get a grip on the left: drag it to move the
+// row. The row only reports the drag (grabbed/dragged/dropped); the page moves the rows (shift) and saves.
 // Below the sentence: what is missing (a program that is not installed, a folder that does not exist),
 // for a keybinding what it waits for or why the pressed keys were not taken.
 Item {
@@ -21,6 +23,15 @@ Item {
 
     required property var row
     property bool first: false
+    // Ordered group: grip on the left, set by SettingsPage
+    property bool reorder: false
+    // Offset while a row of the group is dragged (the dragged row follows the pointer, the others make room)
+    property real shift: 0
+    property bool dragging: false
+    readonly property real gripW: reorder ? Theme.px(30) : 0
+    signal grabbed()
+    signal dragged(real dy)
+    signal dropped()
     readonly property var value: row.key ? SettingsState.read(row.key) : undefined
     readonly property var opts: {
         if (row.type !== "choice")
@@ -53,6 +64,40 @@ Item {
 
     width: parent ? parent.width : 0
     height: content.height + Theme.px(22)
+    z: dragging ? 10 : 0
+
+    transform: Translate {
+        y: rowItem.shift
+
+        // The others glide aside; the dragged row sticks to the pointer
+        Behavior on y {
+            enabled: !rowItem.dragging && rowItem.reorder
+
+            NumberAnimation {
+                duration: 200
+                easing.type: Easing.OutCubic
+            }
+
+        }
+
+    }
+
+    // Lifted while dragged: covers the rows it passes over. Opaque: the group fill is see-through, so the card
+    // color (color0, SettingsWindow) with the group's tint and a little more light
+    Rectangle {
+        anchors.fill: parent
+        visible: rowItem.reorder
+        color: Qt.tint(WalColors.color0, WalColors.withAlpha(WalColors.color7, 0.11))
+        opacity: rowItem.dragging ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Appearance.anim.durations.fast
+            }
+
+        }
+
+    }
 
     // Lights up after a jump from the search
     Rectangle {
@@ -74,8 +119,54 @@ Item {
         x: rowItem.pad
         width: parent.width - x
         height: 1
-        visible: !rowItem.first
+        visible: !rowItem.first && !rowItem.dragging
         color: Theme.separator
+    }
+
+    // Grip: three short lines like the reorder control on iOS
+    Column {
+        x: rowItem.pad
+        anchors.verticalCenter: parent.verticalCenter
+        visible: rowItem.reorder
+        spacing: Theme.px(3)
+
+        Repeater {
+            model: 3
+
+            Rectangle {
+                width: Theme.px(14)
+                height: Theme.px(2)
+                radius: height / 2
+                color: gripMouse.containsMouse || rowItem.dragging ? Theme.textDim : Theme.textFaint
+            }
+
+        }
+
+    }
+
+    MouseArea {
+        id: gripMouse
+
+        property real startY: 0
+
+        width: rowItem.pad + rowItem.gripW
+        height: parent.height
+        visible: rowItem.reorder
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: rowItem.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        // In the coordinates of the column holding the rows: the row itself moves while dragged
+        onPressed: (mouse) => {
+            startY = mapToItem(rowItem.parent, mouse.x, mouse.y).y;
+            rowItem.grabbed();
+        }
+        onPositionChanged: (mouse) => {
+            if (pressed)
+                rowItem.dragged(mapToItem(rowItem.parent, mouse.x, mouse.y).y - startY);
+
+        }
+        onReleased: rowItem.dropped()
+        onCanceled: rowItem.dropped()
     }
 
     MouseArea {
@@ -93,9 +184,9 @@ Item {
     Column {
         id: content
 
-        x: rowItem.pad
+        x: rowItem.pad + rowItem.gripW
         y: Theme.px(11)
-        width: rowItem.width - 2 * rowItem.pad
+        width: rowItem.width - 2 * rowItem.pad - rowItem.gripW
         spacing: Theme.px(10)
 
         Item {

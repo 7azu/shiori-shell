@@ -24,7 +24,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // The feature is its bar icon: hidden (edit mode, settings) means off and neutral colors
+    // The feature is its bar icon: hidden (settings) means off and neutral colors
     readonly property bool enabled: BarIcons.shown("screen")
     // hyprsunset is installed
     property bool available: false

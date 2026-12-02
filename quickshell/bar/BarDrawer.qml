@@ -8,6 +8,8 @@ Item {
     id: drawer
 
     required property var mainBar
+    // Width when open (BarFold makes room for it)
+    readonly property real fullWidth: drawerContent.implicitWidth
     property alias cbSlot: cbSlot
     property alias trashSlot: trashSlot
     property alias btSlot: btSlot
@@ -284,16 +286,10 @@ Item {
             id: cbSlot
 
             icon: "clipboard"
-            visible: mainBar.iconShown("clipboard")
+            visible: BarIcons.shown("clipboard")
             active: ClipboardState.pickerVisible
             reveal: drawer.revealOf(cbSlot, "clipboard")
             onClicked: ClipboardState.toggle()
-
-            EditBadge {
-                mainBar: drawer.mainBar
-                iconId: "clipboard"
-                group: "left"
-            }
 
         }
 
@@ -301,16 +297,10 @@ Item {
             id: trashSlot
 
             icon: "trash"
-            visible: mainBar.iconShown("trash")
+            visible: BarIcons.shown("trash")
             active: TrashState.pickerVisible
             reveal: drawer.revealOf(trashSlot, "trash")
             onClicked: TrashState.toggle()
-
-            EditBadge {
-                mainBar: drawer.mainBar
-                iconId: "trash"
-                group: "left"
-            }
 
         }
 
@@ -320,19 +310,13 @@ Item {
 
             icon: "bluetooth"
             // Like Wi-Fi: only with an adapter (shows up when a dongle is plugged in later)
-            visible: mainBar.iconShown("bluetooth") && BluetoothState.available
+            visible: BarIcons.shown("bluetooth") && BluetoothState.available
             active: BluetoothState.pickerVisible
             linked: BluetoothState.connectedCount > 0
             dimmed: !BluetoothState.enabled
             reveal: drawer.revealOf(btSlot, "bluetooth")
             onClicked: BluetoothState.toggle()
             onRightClicked: BluetoothState.togglePower()
-
-            EditBadge {
-                mainBar: drawer.mainBar
-                iconId: "bluetooth"
-                group: "left"
-            }
 
         }
 
@@ -342,7 +326,7 @@ Item {
             id: wifiSlot
 
             icon: "wifi"
-            visible: mainBar.iconShown("wifi") && WifiState.available
+            visible: BarIcons.shown("wifi") && WifiState.available
             active: WifiState.pickerVisible
             linked: WifiState.connected
             busy: WifiState.busy
@@ -350,28 +334,16 @@ Item {
             reveal: drawer.revealOf(wifiSlot, "wifi")
             onClicked: WifiState.toggle()
 
-            EditBadge {
-                mainBar: drawer.mainBar
-                iconId: "wifi"
-                group: "left"
-            }
-
         }
 
         DrawerSlot {
             id: appsSlot
 
             icon: "apps"
-            visible: mainBar.iconShown("apps")
+            visible: BarIcons.shown("apps")
             active: PickerManager.isOpen("apps")
             reveal: drawer.revealOf(appsSlot, "apps")
             onClicked: PickerManager.toggle("apps")
-
-            EditBadge {
-                mainBar: drawer.mainBar
-                iconId: "apps"
-                group: "left"
-            }
 
         }
 
@@ -379,31 +351,19 @@ Item {
             id: mediaSlot
 
             icon: "media"
-            visible: Addons.media && mainBar.iconShown("media")
+            visible: Addons.media && BarIcons.shown("media")
             active: PickerManager.isOpen("media")
             reveal: drawer.revealOf(mediaSlot, "media")
             onClicked: PickerManager.toggle("media")
-
-            EditBadge {
-                mainBar: drawer.mainBar
-                iconId: "media"
-                group: "left"
-            }
 
         }
 
         MonitorSwitchButton {
             id: monitorSlot
 
-            visible: Quickshell.screens.length > 1 && mainBar.iconShown("monitor")
+            visible: Quickshell.screens.length > 1 && BarIcons.shown("monitor")
             reveal: drawer.revealOf(monitorSlot, "monitor")
             onClicked: mainBar.toggleMonitors()
-
-            EditBadge {
-                mainBar: drawer.mainBar
-                iconId: "monitor"
-                group: "left"
-            }
 
         }
 
@@ -427,7 +387,7 @@ Item {
                     collapsed = false;
 
             }
-            visible: mainBar.iconShown("ja")
+            visible: BarIcons.shown("ja")
             height: 32
             width: capsule.x + capsule.width + 2
             opacity: reveal
@@ -712,14 +672,6 @@ Item {
                     if (LanguageAudioState.currentFile !== "")
                         LanguageAudioState.play(LanguageAudioState.currentFile);
 
-                }
-
-                // The whole group is moved (icon + mini player)
-                EditBadge {
-                    mainBar: drawer.mainBar
-                    iconId: "ja"
-                    group: "left"
-                    dragItem: jaGroup
                 }
 
             }
