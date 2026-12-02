@@ -56,7 +56,9 @@ Item {
             order[song] = i;
         });
         const key = sortMode === "recent" ? MusicPickerState.songAdded : heatSnap;
-        return Fuzzy.rank(list.sort((a, b) => {
+        // Sort a copy: without a search text list IS allSongs, and sorting that in place would
+        // hand back the same array every time (no change signal, and the name order would be gone)
+        return Fuzzy.rank(list.slice().sort((a, b) => {
             return ((key[b] || 0) - (key[a] || 0)) || (order[a] - order[b]);
         }), q, songTexts);
     }
