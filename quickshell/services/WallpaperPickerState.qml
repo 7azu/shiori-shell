@@ -678,11 +678,26 @@ QtObject {
         sceneProcs = sceneProcs.slice(sceneProcs.length - keep);
         for (const proc of old) {
             proc.retired = true;
-            if (proc.running)
+            if (proc.running) {
+                killLater(proc.processId);
                 proc.running = false;
-            else
+            } else {
                 proc.destroy();
+            }
         }
+    }
+
+    // A scene whose monitor went away (bar monitor dropped out for a moment) keeps running without a
+    // surface and no longer ends on SIGTERM: it logs "Stop requested by signal 15" and goes on (measured
+    // 2026-12-02 with a headless output: still alive minutes later). Its successor then ran beside it, two
+    // linux-wallpaperengine on one monitor until the shell restarted. So a retired scene that is still
+    // there after 3 s is killed. Detached, so it also works after the Process object is gone; the name
+    // check keeps a reused pid safe (comm is cut to 15 characters). SIGKILL also ends a SIGSTOPped scene.
+    function killLater(pid) {
+        if (!(pid > 0))
+            return;
+        Quickshell.execDetached(["sh", "-c",
+            "sleep 3; [ \"$(cat /proc/$1/comm 2>/dev/null)\" = linux-wallpaper ] && kill -KILL \"$1\"", "sh", String(pid)]);
     }
 
     property Component sceneComponent: Component {
