@@ -45,14 +45,23 @@ fi
 lock="${XDG_RUNTIME_DIR:-/tmp}/quickshell-video-variant.lock"
 exec 9>"$lock"
 flock 9
+# The VAAPI encoder can hang (seen right after login: one encoder thread spinning at 100 % CPU,
+# no progress, ignores SIGTERM) - so give it a time limit by video length and kill it hard;
+# the CPU encoder then takes over. Normal speed: ~3x real time for 1440p -> 1080x1920.
+dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$path" 2>/dev/null)
+dur=${dur%.*}
+[[ "$dur" =~ ^[0-9]+$ ]] || dur=300
+gpu_limit=$((60 + dur * 2))
 for size in "${missing[@]}"; do
     w=${size%x*} h=${size#*x}
     out="$cache/$key.$size.mp4"
     [ -s "$out" ] && ! [ "$path" -nt "$out" ] && continue
+    # leftovers of runs that were killed (reboot, hang); under the lock no other run is active
+    rm -f -- "$cache/.$key.$size."*.mp4
     tmp="$cache/.$key.$size.$$.mp4"
     # Like PreserveAspectCrop: scale to fill, crop centered. GPU (VAAPI), otherwise CPU.
     vf="scale=$w:$h:force_original_aspect_ratio=increase:flags=lanczos,crop=$w:$h"
-    nice -n 10 ffmpeg -nostdin -v error -y -vaapi_device /dev/dri/renderD128 -i "$path" -an \
+    timeout -s KILL "$gpu_limit" nice -n 10 ffmpeg -nostdin -v error -y -vaapi_device /dev/dri/renderD128 -i "$path" -an \
         -vf "$vf,format=nv12,hwupload" -c:v h264_vaapi -qp 18 "$tmp" 2>/dev/null \
     || nice -n 10 ffmpeg -nostdin -v error -y -i "$path" -an -vf "$vf" \
         -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -threads 2 "$tmp" \
