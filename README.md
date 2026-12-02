@@ -329,6 +329,14 @@ Features whose program is missing are hidden, not broken. Run `./install.sh --ch
 
 ## Extras
 
+### Colors for your own programs
+
+pywal writes `~/.cache/wal/colors.json` only when a wallpaper change is over, so a program that waits for
+that file changes its colors late. At the start of every color change the shell therefore writes
+`~/.cache/wal/colors-fade.json`: `{"at": <start, Unix time in ms>, "ms": <length of the fade>, "colors":
+[16 colors, color0 = background, color15 = text]}`. A program that can fade by itself (a CSS transition,
+for example) reads it and changes together with the rest of the desktop.
+
 ### Zen Browser
 
 Zen follows the wallpaper colors with two extras, both set up by `./install.sh` (it offers to install Zen;

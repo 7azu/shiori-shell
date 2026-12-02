@@ -259,8 +259,31 @@ Singleton {
                 root.sendSteam(true);
                 root.sendZen();
                 root.sendQt();
+                root.sendFadeFile();
             }
         }
+    }
+
+    // Apps that fade by themselves and only need to know where to and for how long:
+    // ~/.cache/wal/colors-fade.json says at the start of a color change which palette it goes to (16 colors),
+    // how long the fade takes and when it started (Unix time in ms). wal writes colors.json only after the
+    // wave -> an app that waits for that file changes colors late. With this file it can run its own
+    // transition (e.g. CSS) of the same length; wal's file then brings nothing new.
+    function sendFadeFile() {
+        fadeFile.setText(JSON.stringify({
+            "at": Date.now(),
+            "ms": WalColors.fadeAnim.duration,
+            "colors": WalColors.keys.map(k => String(WalColors.fadeTarget[k] || WalColors[k]).toLowerCase())
+        }) + "\n");
+    }
+
+    FileView {
+        id: fadeFile
+
+        path: Quickshell.env("HOME") + "/.cache/wal/colors-fade.json"
+        // only written here; missing before the first color change
+        printErrors: false
+        atomicWrites: true
     }
 
     // Qt apps (qt6ct): qt6ct reloads only ~3 s after the color file is replaced (measured), wallpaper-apps.sh
