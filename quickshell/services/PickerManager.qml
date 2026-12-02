@@ -137,10 +137,22 @@ QtObject {
 
         _resetPlayer();
         activePicker = "";
-        searchText = "";
+        // The search text stays until the picker has faded out (onClosingPickerChanged): cleared right
+        // away, the whole unfiltered list came back for the closing animation (seen in the music picker:
+        // three results, one chosen, and the full grid flashed up while it evaporated)
+        if (closingPicker === "")
+            searchText = "";
+
         switchDirection = "none";
         // On the next opening the mouse is somewhere else -> do not start with the pill on the old icon
         switcherHover = -1;
+    }
+
+    // The closing animation is over (PickerWindow) and no other picker took over: now the search is empty
+    onClosingPickerChanged: {
+        if (closingPicker === "" && activePicker === "")
+            searchText = "";
+
     }
 
     function toggle(name) {
