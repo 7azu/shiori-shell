@@ -97,8 +97,15 @@ fi
 kitty --class kitty-stage-shell "${stage_cmd[@]}" &
 wait_for_window kitty-stage-shell
 sleep 0.15
-# music player only with rmpc; without it the shell terminal stands alone
-if has rmpc; then
+# music player in the music spot: rmpc, or your own program if ~/.config/shiori-shell/stage-music exists
+# (an executable that opens one window with the class kitty-stage-music, the class home.lua places).
+# Without either the shell terminal stands alone
+own_music="${XDG_CONFIG_HOME:-$HOME/.config}/shiori-shell/stage-music"
+if [ -x "$own_music" ]; then
+    "$own_music" &
+    # an own program can take longer to show its window than a terminal
+    wait_for_window kitty-stage-music || wait_for_window kitty-stage-music
+elif has rmpc; then
     # in a small loop, so the fallback cover can be refreshed by a restart (see rmpc-stage.sh)
     kitty --class kitty-stage-music -e "$HOME/.config/hypr/scripts/rmpc-stage.sh" &
     wait_for_window kitty-stage-music

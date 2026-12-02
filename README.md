@@ -301,6 +301,9 @@ any language. Set `provider` to one of these, or leave it on `auto`, which takes
 
 - **`~/.config/shiori-shell/hypr.lua`** is loaded last by `hyprland.lua`: the place for your own window
   rules, keybindings and autostart.
+- **`~/.config/shiori-shell/stage-music`** (optional, an executable file): started at login in place of rmpc
+  in the music spot of the terminal stage on workspace 1. It has to open one window with the class
+  `kitty-stage-music`; `hypr/modules/home.lua` places that window like the rmpc terminal.
 - **Window look**: gaps, border size and colors (from the wallpaper or your own), corners, opacity,
   shadow, blur and animation speed are on the Windows page of the settings window, with a live preview.
   They are stored under `"windows"` in `settings.json`, read by `hypr/modules/style.lua` and sent to
