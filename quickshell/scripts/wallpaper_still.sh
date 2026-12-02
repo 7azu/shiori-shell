@@ -37,7 +37,9 @@ case "${path,,}" in
                 (
                     flock 9
                     # hypr/modules/windows.lua makes the window invisible (title "wallpaperengine")
-                    nice -n 5 linux-wallpaperengine --silent --disable-mouse --fps 30 "${colorfix[@]}" \
+                    # --no-fullscreen-pause: with a fullscreen window on any monitor it otherwise
+                    # renders no frame at all -> no screenshot, and Hyprland reports "not responding"
+                    nice -n 5 linux-wallpaperengine --silent --disable-mouse --fps 30 --no-fullscreen-pause "${colorfix[@]}" \
                         --window "0x0x$size" --screenshot "$tmp" --screenshot-delay 45 "$folder" >/dev/null 2>&1 &
                     pid=$! last=-1
                     # Does not quit by itself after the screenshot -> wait until the file is fully
