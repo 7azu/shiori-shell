@@ -25,14 +25,59 @@ QtObject {
     property bool loading: false
     property bool failed: false
     property string query: ""
-    // ==== Filter ====
-    property bool catGeneral: true
-    property bool catAnime: true
-    property bool catPeople: false
-    // toplist | hot | date_added | random
+    // ==== Filter (the same choices as the search on wallhaven.cc) ====
+    // The lists carry the labels, so the filter bar only shows them
+    readonly property var sortings: [{
+        "key": "relevance",
+        "label": "Relevance"
+    }, {
+        "key": "random",
+        "label": "Random"
+    }, {
+        "key": "date_added",
+        "label": "Date Added"
+    }, {
+        "key": "views",
+        "label": "Views"
+    }, {
+        "key": "favorites",
+        "label": "Favorites"
+    }, {
+        "key": "toplist",
+        "label": "Toplist"
+    }, {
+        "key": "hot",
+        "label": "Hot"
+    }]
+    // Time range of the toplist (wallhaven ignores it for every other sorting)
+    readonly property var topRanges: [{
+        "key": "1d",
+        "label": "Last Day"
+    }, {
+        "key": "3d",
+        "label": "Last 3 Days"
+    }, {
+        "key": "1w",
+        "label": "Last Week"
+    }, {
+        "key": "1M",
+        "label": "Last Month"
+    }, {
+        "key": "3M",
+        "label": "Last 3 Months"
+    }, {
+        "key": "6M",
+        "label": "Last 6 Months"
+    }, {
+        "key": "1y",
+        "label": "Last Year"
+    }]
+    // wallhaven only searches by these fixed colors (hex without "#"), in the order of its own palette
+    readonly property var colors: ["660000", "990000", "cc0000", "cc3333", "ea4c88", "993399", "663399", "333399", "0066cc", "0099cc", "66cccc", "77cc33", "669900", "336600", "666600", "999900", "cccc33", "ffff00", "ffcc33", "ff9900", "ff6600", "cc6633", "996633", "663300", "000000", "999999", "cccccc", "ffffff", "424153"]
     property string sorting: "toplist"
-    property string minResolution: "1920x1080"
-    readonly property bool filtersChanged: !catGeneral || !catAnime || catPeople || sorting !== "toplist" || minResolution !== "1920x1080"
+    property string topRange: "1M"
+    // "" = any color
+    property string color: ""
     // Running/waiting downloads (wid -> true); the picker recognizes finished ones by the file name in the folder
     property var downloading: ({
     })
@@ -103,27 +148,22 @@ QtObject {
         searchDelay.restart();
     }
 
+    // Label of a key in sortings / topRanges
+    function labelOf(list, key) {
+        for (const o of list) {
+            if (o.key === key)
+                return o.label;
+
+        }
+        return "";
+    }
+
     // Change filters -> search again right away (slightly delayed, in case several come in quick succession)
     function setFilter(name, value) {
         if (root[name] === value)
             return ;
 
-        // At least one category must stay on, otherwise wallhaven returns nothing
-        if (name.startsWith("cat") && !value && [catGeneral, catAnime, catPeople].filter((c) => {
-            return c;
-        }).length === 1)
-            return ;
-
         root[name] = value;
-        searchDelay.restart();
-    }
-
-    function resetFilters() {
-        catGeneral = true;
-        catAnime = true;
-        catPeople = false;
-        sorting = "toplist";
-        minResolution = "1920x1080";
         searchDelay.restart();
     }
 
@@ -134,11 +174,13 @@ QtObject {
 
         const id = ++requestId;
         const nextPage = reset ? 1 : page + 1;
-        const cats = (catGeneral ? "1" : "0") + (catAnime ? "1" : "0") + (catPeople ? "1" : "0");
-        const params = ["purity=100", "categories=" + cats, "atleast=" + minResolution, "ratios=landscape", "sorting=" + sorting, "page=" + nextPage];
-        // Toplist with a search term: over a year, otherwise hardly anything is left of the month
+        // All categories and every size; ratios=landscape = everything wider than high (no portrait images)
+        const params = ["purity=100", "categories=111", "ratios=landscape", "sorting=" + sorting, "page=" + nextPage];
         if (sorting === "toplist")
-            params.push("topRange=" + (query !== "" ? "1y" : "1M"));
+            params.push("topRange=" + topRange);
+
+        if (color !== "")
+            params.push("colors=" + color);
 
         if (sorting === "random" && !reset && seed !== "")
             params.push("seed=" + seed);

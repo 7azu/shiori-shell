@@ -201,6 +201,9 @@ Item {
         // Esc first cancels a marked deletion
         if (WallpaperPickerState.deleteArmed !== "")
             WallpaperPickerState.deleteArmed = "";
+        else if (root.filterBar.openMenu !== "")
+            // then an open dropdown of the filter bar
+            root.filterBar.openMenu = "";
         else if (root.browsing)
             WallhavenState.close();
         else
