@@ -6,11 +6,13 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 
-// Password prompt of the shell: a small card in the middle of the focused monitor over a dimmed,
-// blurred background, like the settings window: the card on "quickshell:polkit-card", dimming + blur in
-// the backdrop "quickshell:polkit" below (common/ModalBackdrop, blur rule in hypr/modules/windows.lua).
+// Password prompt of the shell: a small card in the middle of the focused monitor, on
+// "quickshell:polkit-card". Unlike the other modal windows there is no dimmed, blurred backdrop and the
+// keyboard is not held exclusively: the other windows stay visible and usable, e.g. to copy the password
+// from a password manager. The card takes the keyboard when it opens; a click on another window
+// focuses that one, a click on the card comes back.
 // Opens and closes like the settings window: rises with a small spring bounce, on closing the card
-// evaporates (common/Evaporate) while the backdrop fades. Enter sends, Esc cancels.
+// evaporates (common/Evaporate). Enter sends, Esc cancels.
 //
 // Two sources with the same interface (`auth`): services/PolkitState (apps that want administrator
 // rights) and services/AskpassState (ssh / git ask for a passphrase). Whichever asks first is shown;
@@ -126,7 +128,9 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell:polkit-card"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.exclusiveZone: -1
-    WlrLayershell.keyboardFocus: visible && !ev.closing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // OnDemand, not Exclusive: a click on another window takes the keyboard, a click on the card gives it
+    // back (the field keeps the focus inside the window). Exclusive also kept the pointer on this surface.
+    WlrLayershell.keyboardFocus: visible && !ev.closing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     mask: Region {
         item: card
     }
@@ -377,18 +381,6 @@ PanelWindow {
         to: 0
         duration: 420
         easing.type: Easing.OutCubic
-    }
-
-    // As in the pickers: alpha via ignore_alpha on the whole screen, so Hyprland blurs the background
-    // outside the card too. A click next to the card does nothing (it is caught here): a password
-    // question should not vanish by accident.
-    // The dimming fades in with Hyprland's layer animation (like the settings window); changing its
-    // color every frame would redraw the whole blurred screen on every frame of the opening.
-    ModalBackdrop {
-        screen: win.screen
-        name: "quickshell:polkit"
-        shown: win.auth.showing && win.due
-        dim: WalColors.withAlpha(WalColors.color0, 0.45)
     }
 
     Item {
