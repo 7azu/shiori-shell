@@ -7,7 +7,6 @@
 </p>
 
 <p align="center">
-  <a href="https://shiori-shell.7azu.workers.dev/">Website</a> ·
   <a href="#features">Features</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#keybindings">Keybindings</a> ·
@@ -278,6 +277,18 @@ turns it off. The names are the first argument of each `keys.bind` in `hypr/modu
 - `projects` (your code folder) gives Neovim `Space fp`, a dashboard entry and, with the `claude` CLI,
   the tmux project layout.
 
+**`nvim`**: `"dashboard"` adds your own entries to the Neovim start screen (before Quit). Each entry has
+`key`, `label`, an optional `icon` and `open` (a file), `project` (a folder) or both. With `project`, Neovim
+changes into that folder and, inside tmux, opens the project layout there, even when `open` is a file
+outside the project, such as a to-do note in your notes:
+`{ "key": "t", "label": "My project: to-do", "open": "~/notes/todo.md", "project": "~/code/my-project" }`.
+
+`"projectNotes": "~/notes"` turns on project notes in Neovim. A Markdown note whose frontmatter
+names a folder (`project: ~/code/my-project`) belongs to that project, wherever it lies, such as a to-do
+note in your notes. Opening it changes Neovim into the folder and, inside tmux with the `claude` CLI, opens
+the project layout there. `:ProjectNotes` and the start screen button `s` "Project notes" list only those
+notes under the folder. Without the setting all of this is off.
+
 **`sync`**: one row per entry in the sync dropdown. Without entries there is no sync icon.
 - Types: `git` (commit, fetch, merge, push), `rclone` (bisync of folders), `command` (your own script).
 - `"sshKey": true` unlocks your SSH key before a sync, `"sshKey": "~/.ssh/<key>"` uses that key instead
@@ -423,7 +434,8 @@ session; the shell only draws the screen in front of it. It appears from the nex
   read that copy, like the login screen itself shows it.
 - **After changes to the shell** (an update, your own edits): the login screen runs from its own copy in
   `/usr/local/share/shiori-greeter`, owned by root. `greeter/setup.sh --update` copies it again, and so
-  does running `./install.sh` again; `./install.sh --check` tells you when the copy is older than the repo.
+  does running `./install.sh` again. When the copy is older than the shell, a notification says so after you
+  log in (`greeter/outdated.sh`, once per session), and `./install.sh --check` tells you too.
 - **If it cannot start** twice in a row, greetd's plain text login appears instead. `Ctrl + Alt + F2` always
   gives you a console.
 - **Remove it**: `greeter/setup.sh --remove` brings back the login on the console (greetd stays installed).
