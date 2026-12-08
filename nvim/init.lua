@@ -28,6 +28,7 @@ require("shiori.options")
 require("shiori.keymaps")
 require("shiori.autocmds")
 require("shiori.project_layout").setup() -- opening a project -> Claude + terminal as tmux panes
+require("shiori.project_notes").setup()  -- notes with "project:" in their frontmatter (setting nvim.projectNotes)
 
 -- Plugins
 require("lazy").setup("shiori.plugins", {

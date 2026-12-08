@@ -45,18 +45,35 @@ local function open_layout(root)
     return
   end
   -- -d: the focus stays in nvim. Right column 38 % wide, Claude on top in it.
-  local claude = tmux({ "split-window", "-h", "-d", "-l", "38%", "-t", pane, "-c", root, "-P", "-F", "#{pane_id}" })
+  -- SHIORI_NO_FETCH: no system info (fastfetch/neofetch from the shell rc) in these small panes
+  local claude = tmux({ "split-window", "-h", "-d", "-l", "38%", "-t", pane, "-c", root, "-e", "SHIORI_NO_FETCH=1",
+    "-P", "-F", "#{pane_id}" })
   if not claude then
     return
   end
   -- Terminal below 35 %: Claude needs more height for long answers than short commands
-  tmux({ "split-window", "-v", "-d", "-l", "35%", "-t", claude, "-c", root })
+  tmux({ "split-window", "-v", "-d", "-l", "35%", "-t", claude, "-c", root, "-e", "SHIORI_NO_FETCH=1" })
   -- Start through the shell: after quitting Claude a terminal stays in the project
   tmux({ "send-keys", "-t", claude, "claude", "Enter" })
 end
 
+local function available()
+  return vim.env.TMUX and vim.env.TMUX_PANE and vim.fn.executable("claude") == 1
+end
+
+-- Opens the layout for any folder, also one outside the projects folder (dashboard entries
+-- with "project", see plugins/alpha.lua). Once per folder and nvim instance, like the autocmd.
+function M.open(root)
+  root = vim.fn.resolve(root)
+  if not available() or done[root] or vim.fn.isdirectory(root) ~= 1 then
+    return
+  end
+  done[root] = true
+  open_layout(root)
+end
+
 function M.setup()
-  if not vim.env.TMUX or not vim.env.TMUX_PANE or programming == "" or vim.fn.executable("claude") ~= 1 then
+  if not available() or programming == "" then
     return
   end
   vim.api.nvim_create_autocmd("BufEnter", {

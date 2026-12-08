@@ -34,7 +34,18 @@ On a German layout, brackets are on `AltGr` (`AltGr+s` / `d` = `[` / `]`, `AltGr
 
 Project layout (only with the setting `folders.projects` and the `claude` CLI): when you open a file from
 `<projects folder>/projects/<name>/` in nvim (or a folder with `Cargo.toml` etc. inside the projects folder), Claude and
-a terminal in the project folder open on the right automatically.
+a terminal in the project folder open on the right automatically. Your own start screen entries
+(`nvim.dashboard` in `~/.config/shiori-shell/settings.json`) can open a file together with a project, e.g. a
+to-do note of the project in your notes.
+
+Project notes (only with the setting `nvim.projectNotes`, your notes folder): a Markdown note with
+`project: <folder>` in its frontmatter belongs to that project. Opening it changes nvim into the folder and
+opens the project layout there, even though the note lies outside the project.
+
+| Key / command          | What                                                         |
+| ---------------------- | ------------------------------------------------------------ |
+| `s` (start screen)     | Project notes: only the notes that name a project            |
+| `:ProjectNotes [dir]`  | The same list, for another folder if given                   |
 
 ### tmux copy mode (copy text from the terminal/Claude)
 
@@ -48,6 +59,8 @@ a terminal in the project folder open on the right automatically.
 | `q`              | Cancel                               |
 
 ## Files and search
+
+Open files follow changes from outside by themselves (another program, an agent in the next tmux pane, a sync), also while nvim has no focus. A buffer with unsaved changes of your own is never reloaded; nvim asks as usual when you come back to it.
 
 | Key         | What                                                |
 | ----------- | --------------------------------------------------- |
@@ -163,3 +176,4 @@ In the Telescope search:
 | `Space th`  | Inlay hints                           |
 | `Space tf`  | Format on save                        |
 | `Space td`  | Debug windows                         |
+| `Space tm`  | Markdown rendering on/off (headings, checkboxes, tables, callouts; the cursor line always shows the raw text, off brings back line numbers) |

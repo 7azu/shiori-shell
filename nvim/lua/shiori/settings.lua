@@ -4,6 +4,9 @@
 -- (~, $HOME and the XDG folders $DOCUMENTS, $DOWNLOAD, $PICTURES, $MUSIC, $VIDEOS, $DESKTOP).
 --
 --   require("shiori.settings").folder("projects")  -> absolute path or "" (not set)
+--   require("shiori.settings").nvim("dashboard")   -> value of "nvim": { "dashboard": ... } or nil
+--                                                     (keys: "dashboard", "projectNotes")
+--   require("shiori.settings").expand("~/x")        -> path with the rules above
 
 local M = {}
 
@@ -64,5 +67,13 @@ end
 function M.folder(key)
   return expand(folders()[key])
 end
+
+-- Only in your own settings.json: the shell itself has no defaults for nvim
+function M.nvim(key)
+  local own = read_json(config .. "/shiori-shell/settings.json").nvim
+  return type(own) == "table" and own[key] or nil
+end
+
+M.expand = expand
 
 return M
