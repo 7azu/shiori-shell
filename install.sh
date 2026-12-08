@@ -749,7 +749,7 @@ setup_prompt() {
                 # git over ssh, where any output breaks the transfer
                 printf '%s\n' '' \
                     '# shiori-shell: system info at the top of new terminals (config: ~/.config/fastfetch)' \
-                    'if [[ $- == *i* ]] && command -v fastfetch >/dev/null && [ -z "$TMUX" ] && [ "$TERM" != linux ]; then' \
+                    'if [[ $- == *i* ]] && command -v fastfetch >/dev/null && [ -z "$TMUX" ] && [ -z "$SHIORI_NO_FETCH" ] && [ "$TERM" != linux ]; then' \
                     '    fastfetch' \
                     'fi' >>"$rc"
             fi
@@ -854,11 +854,12 @@ setup_services() {
     fi
 }
 
-# Is the login screen's copy of the shell the same as this repo? (setup.sh leaves out the add-ons, the
-# tools and editor files)
+# Is the login screen's copy of the shell the same as this repo? The same check as the hint at login
+# (greeter/outdated.sh: exit 1 = up to date)
 greeter_current() {
-    diff -rq -x addons -x tools -x CLAUDE.md -x .qmlls.ini -x __pycache__ \
-        "$REPO/quickshell" "$GREETER_SHARE/quickshell" >/dev/null 2>&1
+    local rc=0
+    SHIORI_GREETER_SHARE="$GREETER_SHARE" bash "$REPO/quickshell/greeter/outdated.sh" || rc=$?
+    [ "$rc" = 1 ]
 }
 
 # Login screen (optional): greetd asks for the password and starts the session, quickshell/greeter draws

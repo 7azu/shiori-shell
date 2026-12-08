@@ -398,13 +398,14 @@ QtObject {
     }
 
     // ==== Still image under the animation on the bar monitor ====
-    // awww restores its last image per monitor when a session starts. Under a video or scene on the bar
-    // monitor that was the last plain picture from long ago: at every login it showed there until the
-    // animation ran (seen in a recording of a login, a second of the wrong wallpaper). So once an
-    // animated wallpaper has settled, its still image is put under it there as well: invisible now (the
-    // animation's layer lies above awww's), the right picture at the next start. Right when the transition
-    // ends, not seconds later: a restart shortly after choosing came before it. (What still slips through
-    // is corrected at the next start, scripts/wallpaper_restore_stills.sh.)
+    // Under a video or scene on the bar monitor awww would otherwise keep the last plain picture from long
+    // ago, and that shows whenever the animation is not drawing: between two animated wallpapers (before
+    // the new one draws) or when the player stops. So once an animated wallpaper has settled, its still
+    // image is put under it there as well: invisible while the animation runs (its layer lies above
+    // awww's). Right when the transition ends, not seconds later. (At session start awww begins empty,
+    // --no-cache in hypr/scripts/start.sh, and scripts/wallpaper_restore_stills.sh fades the current
+    // wallpaper's picture in on every monitor, so nothing here is needed for the next login. An awww
+    // without --no-cache starts with its last images instead; the script then corrects the wrong ones.)
     property Timer underStill: Timer {
         interval: 300
         running: true

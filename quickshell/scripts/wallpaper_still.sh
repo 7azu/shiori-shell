@@ -29,13 +29,25 @@ case "${path,,}" in
         # on which linux-wallpaperengine fails right away)
         mapfile -t colorfix < <(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import wallpaperengine_run as w; sys.stdout.write("".join(a + "\n" for a in w.color_fixes(sys.argv[2])))' \
             "$(dirname -- "$(realpath -- "$0")")" "$folder" 2>/dev/null)
+        # Still image there and not older than the scene?
+        fresh() { [ -s "$1" ] && [ ! "$path" -nt "$1" ] && [ ! "$folder/scene.pkg" -nt "$1" ]; }
+        # A render of this scene and size failed within the last hour (marker file): do not try again
+        # yet, every attempt costs up to 20 s of GPU time. A changed scene is tried right away.
+        failed_recently() {
+            [ -e "$1" ] && [ ! "$path" -nt "$1" ] && [ ! "$folder/scene.pkg" -nt "$1" ] \
+                && [ -n "$(find "$1" -mmin -60 2>/dev/null)" ]
+        }
         for size in "$@"; do
             # "v2": do not reuse still images without color correction from the old cache
             out="$cache/$key.scene-v2-$size.jpg"
-            if [ ! -s "$out" ] || [ "$path" -nt "$out" ] || [ "$folder/scene.pkg" -nt "$out" ]; then
+            failed="$cache/.$key.scene-v2-$size.failed"
+            if ! fresh "$out" && ! failed_recently "$failed"; then
                 tmp="$cache/.$key.$size.$$.png"
                 (
                     flock 9
+                    # Several callers (picker preview, transition, static outputs) often ask for the same
+                    # scene at once: whoever waited here finds the result of the one before
+                    if fresh "$out" || failed_recently "$failed"; then exit 0; fi
                     # hypr/modules/windows.lua makes the window invisible (title "wallpaperengine")
                     # --no-fullscreen-pause: with a fullscreen window on any monitor it otherwise
                     # renders no frame at all -> no screenshot, and Hyprland reports "not responding"
@@ -55,11 +67,16 @@ case "${path,,}" in
                     done
                     kill "$pid" 2>/dev/null
                     wait "$pid" 2>/dev/null
+                    # Still inside the lock, so a waiting caller sees the finished file (or the
+                    # marker); written next to it and moved, never half a JPEG under the real name
+                    if [ -s "$tmp" ] && magick "$tmp" -quality 92 "$tmp.jpg" 2>/dev/null && [ -s "$tmp.jpg" ]; then
+                        mv -f -- "$tmp.jpg" "$out"
+                        rm -f -- "$failed"
+                    else
+                        touch -- "$failed"
+                    fi
+                    rm -f -- "$tmp" "$tmp.jpg"
                 ) 9>"$lock"
-                if [ -s "$tmp" ]; then
-                    magick "$tmp" -quality 92 "$out" 2>/dev/null
-                fi
-                rm -f -- "$tmp"
             fi
             [ -s "$out" ] && { echo "$size $out"; ok=1; }
         done

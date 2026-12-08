@@ -46,10 +46,17 @@ hl.config({
     new_status = "master",
   },
 
-  -- lets a restarted Quickshell lock screen take over the session lock if the first one crashes
-  -- (fallback in scripts/lock.sh, or run lock.sh again from a TTY)
   misc = {
+    -- lets a restarted Quickshell lock screen take over the session lock if the first one crashes
+    -- (fallback in scripts/lock.sh, or run lock.sh again from a TTY)
     allow_session_lock_restore = true,
+    -- What shows before awww draws: plain black instead of Hyprland's dark gray and its own wallpaper,
+    -- so the login (which ends in black) and the wallpaper fading in (start.sh) meet without a gray
+    -- step or a foreign picture in between
+    background_color = "rgb(000000)",
+    disable_hyprland_logo = true,
+    disable_splash_rendering = true,
+    force_default_wallpaper = 0,
   },
 
   -- Color changes of the night light (hyprsunset) apply at once. Hyprland's own fade takes 1.5 s per

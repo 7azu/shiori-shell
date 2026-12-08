@@ -43,3 +43,9 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("systemctl --user start ssh-agent.socket")
   -- Own apps at login: in ~/.config/shiori-shell/hypr.lua (hl.on("hyprland.start", ...))
 end)
+
+-- A monitor plugged in later: awww runs without its cache (start.sh), so nothing would show there.
+-- The same script as at the start brings the wallpaper over, faded in.
+hl.on("monitor.added", function()
+  hl.exec_cmd(home .. "/.config/quickshell/scripts/wallpaper_restore_stills.sh 6")
+end)

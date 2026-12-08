@@ -20,8 +20,18 @@ wait_for_window() {
 }
 
 # ---------- Wallpaper + pywal colors ----------
-awww-daemon &
+# --no-cache: awww would put back each monitor's last image at once (a hard jump at login, and for an
+# animated wallpaper maybe an old still). wallpaper_restore_stills.sh sets the current one instead, faded
+# in from black, right away and before the colors below (wal takes a moment).
+# Only when this awww-daemon names the option in --help: one that does not know it would refuse to start
+# and leave you without a wallpaper. Without it awww restores its last image by itself at start, and
+# wallpaper_restore_stills.sh then only corrects what is wrong (at once, without the fade).
+awww_opts=()
+awww-daemon --help 2>&1 | grep -q -- '--no-cache' && awww_opts=(--no-cache)
+awww-daemon "${awww_opts[@]}" &
 for _ in $(seq 50); do awww query >/dev/null 2>&1 && break; sleep 0.1; done
+restore_wallpaper() { "$HOME/.config/quickshell/scripts/wallpaper_restore_stills.sh" >/dev/null 2>&1 & }
+restore_wallpaper
 # Vesktop colors come from Quickshell (scripts/vesktop_colors.py -> QuickCSS, with a fade).
 # wal must NOT write into the themes folder anymore: every change there makes Vencord reload all
 # themes via @import -> ~170 ms of unthemed Discord. Remove the old link from before
@@ -42,6 +52,7 @@ if [ -f ~/.cache/wal/colors.json ]; then
 elif [ -f "$default_wall" ] && "$wal_bin" -i "$default_wall" -n -e; then
     mkdir -p "$(dirname "$wall_state")"
     printf '%s\n' "$default_wall" > "$wall_state"
+    restore_wallpaper # there was none to show above
     # Hyprland read its config before these colors existed (fallback palette in looks.lua): reload,
     # otherwise the borders keep the default palette until the next wallpaper change
     hyprctl reload >/dev/null 2>&1
@@ -52,19 +63,12 @@ elif [ -f "$default_wall" ] && "$wal_bin" -i "$default_wall" -n -e; then
 else
     "$wal_bin" --theme shiori -n -e
 fi
-wallpaper_path=$(cat "$wall_state" 2>/dev/null)
-[ -f "$wallpaper_path" ] || wallpaper_path=$(cat ~/.cache/wal/wal 2>/dev/null)
-case "${wallpaper_path,,}" in
-    *.gif|*.mp4|*.webm|*.mkv|*.mov|*.m4v|*/project.json)
-        # Quickshell plays animated backgrounds. Until it does, and under them, every monitor shows the
-        # still image of THIS wallpaper, not whatever awww showed there last (monitors may arrive late).
-        "$HOME/.config/quickshell/scripts/wallpaper_restore_stills.sh" >/dev/null 2>&1 &
-        ;;
-    *) [ -f "$wallpaper_path" ] && awww img "$wallpaper_path" --filter Bilinear & ;; # none yet on a fresh install
-esac
 # Login screen (optional, quickshell/greeter): refresh its copy of wallpaper, colors, keyboard layout and
 # monitor layout. Does nothing when the login screen is not set up.
 "$HOME/.config/quickshell/greeter/sync.sh" >/dev/null 2>&1 &
+# Its copy of the shell needs "setup.sh --update" after every change to the shell (sudo): a notification
+# says so once per session. Also nothing without the login screen.
+"$HOME/.config/quickshell/greeter/outdated.sh" --notify >/dev/null 2>&1 &
 
 # ---------- Environment for systemd/D-Bus ----------
 # hl.env only applies to Hyprland's own children; apps started via D-Bus/systemd (portals,
