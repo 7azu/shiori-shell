@@ -151,48 +151,149 @@ Item {
     // introRun: counted up, so elements that already exist play it too.
     property bool intro: false
     property int introRun: 0
+    // Set by the slot (PickerWindow) once this picker has finished loading; the grid gets its list only then.
+    // The slot loads asynchronously, and tiles the grid asks for during that time are built asynchronously
+    // too ("nested"). Now and then such a tile never finished: the grid kept waiting for it and stayed empty
+    // (see the watchdog below). Tiles asked for after loading are built at once.
+    property bool slotLoaded: false
+    readonly property var gridValues: slotLoaded ? results : []
     // After fading in: make every tile whose fade-in animation is not (or no longer) running fully visible.
     // Safety net: "launcher open but empty" happened now and then, and a stuck animation
     // would have left the tiles invisible
     signal settleTiles()
+    // Like settleTiles, but also for tiles whose animation claims to be running (watchdog: it is stuck)
+    signal showTiles()
+    // ==== Watchdog for "open but empty" ====
+    // Seen in the log on 2026-12-05 (three times): the grid had its 79 entries, the content was faded in, but
+    // it had built not one tile, and it stayed like that until the launcher was closed and opened again.
+    // forceLayout() did not help, handing the list over anew did. Not reproducible in ~700 test openings.
+    // slotLoaded (above) is meant to remove the cause; the watchdog stays as the safety net: it looks at the
+    // tiles every 250 ms after opening, repairs what it finds and says so in the log.
+    property int watchTick: 0
+    property int stuckTicks: 0
+    property string healedBy: ""
+
+    // tiles: built by the grid, shown: more than half faded in, moving: fade-in has at least begun
+    function tileStats() {
+        let tiles = 0, shown = 0, moving = 0;
+        for (const c of grid.contentItem.children) {
+            if (c.enter === undefined)
+                continue;
+
+            tiles++;
+            if (c.enter > 0.5)
+                shown++;
+
+            if (c.enter > 0)
+                moving++;
+
+        }
+        return {
+            "tiles": tiles,
+            "shown": shown,
+            "moving": moving
+        };
+    }
+
+    function emptyState(stats) {
+        return JSON.stringify({
+            "allApps": root.allApps.length,
+            "entries": AppLauncherState.entries.length,
+            "appsLoaded": AppLauncherState.appsLoaded,
+            "filtered": root.results.length,
+            "gridCount": grid.count,
+            "tiles": stats.tiles,
+            "tilesMoving": stats.moving,
+            "tilesShown": stats.shown,
+            "gridSize": Math.round(grid.width) + "x" + Math.round(grid.height),
+            "contentHeight": Math.round(grid.contentHeight),
+            "contentY": grid.contentY,
+            "tabIn": root.tabIn,
+            "gridAreaOpacity": gridArea.opacity,
+            "visible": root.visible,
+            "tick": root.watchTick,
+            "picker": PickerManager.activePicker
+        });
+    }
+
+    function watchTiles() {
+        watchTick = 0;
+        stuckTicks = 0;
+        healedBy = "";
+        watchTimer.restart();
+    }
+
+    function heal(step, stats) {
+        healedBy = step;
+        console.warn("AppLauncher empty, repairing (" + step + "):", emptyState(stats));
+    }
+
+    function watchStep() {
+        // Only the plain app grid: a search without hits is empty on purpose
+        if (!root.tabActive || root.mode !== "apps" || PickerManager.searchText !== "") {
+            watchTimer.stop();
+            return ;
+        }
+        const stats = tileStats();
+        if (stats.shown > 0) {
+            watchTimer.stop();
+            if (healedBy !== "")
+                console.warn("AppLauncher repaired by:", healedBy);
+
+            return ;
+        }
+        watchTick++;
+        if (grid.count > 0 && stats.tiles === 0) {
+            // The grid knows its entries but has built no tile: hand it the list anew. The new tiles
+            // fade in like on a normal opening.
+            if (watchTick === 1 || watchTick === 4) {
+                heal("model", stats);
+                intro = true;
+                introTimer.restart();
+                settleTimer.restart();
+                gridModel.values = [];
+                gridModel.values = Qt.binding(() => {
+                    return root.gridValues;
+                });
+            }
+        } else if (stats.tiles > 0 && stats.moving === 0) {
+            // Tiles are there, but for two looks in a row not one has begun to fade in (the first
+            // starts after 20 ms): their animations are stuck
+            if (++stuckTicks === 2) {
+                heal("show", stats);
+                root.showTiles();
+            }
+        } else {
+            stuckTicks = 0;
+        }
+        if (watchTick >= 8)
+            watchTimer.stop();
+
+    }
 
     function playIntro() {
         intro = true;
         introTimer.restart();
         settleTimer.restart();
+        watchTiles();
         // Start at the top: an old scroll position could otherwise be past the end of the list
         grid.positionViewAtBeginning();
         grid.currentIndex = 0;
         introRun++;
     }
 
-    // Diagnosis: if the launcher is still empty shortly after opening, write the state to the log
-    // (qs log), so the cause can be found
+    // Diagnosis: if the launcher is still empty 1.5 s after opening (the watchdog could not repair it),
+    // write the state to the log (qs log), so the cause can be found
     function checkEmpty() {
         // Only without search text: a search without hits is empty on purpose
         if (!root.tabActive || root.mode !== "apps" || PickerManager.searchText !== "")
             return;
-        let shown = 0;
-        for (const c of grid.contentItem.children) {
-            if (c.enter !== undefined && c.enter > 0.5)
-                shown++;
-        }
-        if (grid.count > 0 && shown > 0 && gridArea.opacity > 0.5)
+        const stats = tileStats();
+        if (grid.count > 0 && stats.shown > 0 && gridArea.opacity > 0.5)
             return;
-        console.warn("AppLauncher empty after opening:", JSON.stringify({
-            "allApps": root.allApps.length,
-            "entries": AppLauncherState.entries.length,
-            "appsLoaded": AppLauncherState.appsLoaded,
-            "search": PickerManager.searchText,
-            "filtered": root.results.length,
-            "gridCount": grid.count,
-            "tilesShown": shown,
-            "tabIn": root.tabIn,
-            "gridAreaOpacity": gridArea.opacity,
-            "contentY": grid.contentY,
-            "visible": root.visible,
-            "picker": PickerManager.activePicker
-        }));
+        console.warn("AppLauncher empty after opening:", emptyState(stats));
+        // Last resort for tiles that exist but never faded in
+        root.showTiles();
     }
 
     function selectFirst() {
@@ -375,6 +476,14 @@ Item {
 
         interval: 700
         onTriggered: root.intro = false
+    }
+
+    Timer {
+        id: watchTimer
+
+        interval: 250
+        repeat: true
+        onTriggered: root.watchStep()
     }
 
     // Longest staggered fade-in: 4 rows * 70 + 4 columns * 35 + 20 + 460 ms ~ 900 ms
@@ -775,7 +884,9 @@ Item {
             // ScriptModel syncs the list instead of replacing it: while typing the
             // tiles (with icon and shadow) stay, only the filtered-out ones disappear
             model: ScriptModel {
-                values: root.results
+                id: gridModel
+
+                values: root.gridValues
                 objectProp: "key"
             }
 
@@ -861,6 +972,11 @@ Item {
                         if (!enterAnim.running)
                             delegateItem.enter = 1;
 
+                    }
+
+                    function onShowTiles() {
+                        enterAnim.stop();
+                        delegateItem.enter = 1;
                     }
 
                     target: root

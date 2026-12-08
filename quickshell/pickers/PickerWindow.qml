@@ -539,9 +539,15 @@ PanelWindow {
             }
         }
         // A freshly loaded (e.g. preloaded) picker must not steal the focus from the active one
-        onLoaded: Qt.callLater(() => {
-            return pickerWindow.focusActivePicker();
-        })
+        onLoaded: {
+            // Pickers that wait with their tiles until they are fully loaded (AppLauncher.slotLoaded)
+            if (item.slotLoaded !== undefined)
+                item.slotLoaded = true;
+
+            Qt.callLater(() => {
+                return pickerWindow.focusActivePicker();
+            });
+        }
         Component.onCompleted: {
             if (wantAlive)
                 keepAlive = true;
